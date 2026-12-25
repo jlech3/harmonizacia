@@ -36,8 +36,14 @@
 
       <div class="controls">
         <div class="left">
-          <button class="btn btn-grad" id="play" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>Prehrať</button>
-          <button class="btn btn-soft" id="stop" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop</button>
+          <button class="btn btn-grad" id="play" type="button" title="Prehrať (medzerník)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>Prehrať</button>
+          <button class="btn btn-soft" id="stop" type="button" title="Zastaviť (medzerník)"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop</button>
+          <div class="tempo-ctl" role="group" aria-label="Tempo prehrávania">
+            <button class="icon-btn" id="tempoDown" type="button" aria-label="Pomalšie o 5" title="Pomalšie (−5)">−</button>
+            <input id="tempo" type="range" min="40" max="200" step="1" aria-label="Tempo (BPM)">
+            <button class="icon-btn" id="tempoUp" type="button" aria-label="Rýchlejšie o 5" title="Rýchlejšie (+5)">+</button>
+            <output class="mono tempo-out" id="tempoOut" for="tempo"></output>
+          </div>
         </div>
         <div class="right">
           <div class="seg grad" id="role" role="group" aria-label="Rola">
@@ -59,8 +65,22 @@
         </div>
       </div>
       <section class="m-grid" id="grid" aria-label="Akordy piesne"></section>
-      <p class="hint" style="margin-top:16px">Oranžové pražce = základný durový hmat (1.–4. prst na 2‑4‑5‑7 poltóne). Čísla pri bodkách = prsty.</p>
+      <p class="hint" style="margin-top:16px">Medzerník = prehrať / zastaviť. Klik na akord = vyber si iný hmat. Oranžové pražce = základný durový hmat (1.–4. prst na 2‑4‑5‑7 poltóne). Čísla pri bodkách = prsty.</p>
     </main>
+
+    <dialog class="grip-dlg" id="gripDlg" aria-labelledby="gripTitle">
+      <div class="grip-dlg-in">
+        <div class="grip-dlg-head">
+          <div>
+            <h2 id="gripTitle"></h2>
+            <p class="hint" id="gripSub"></p>
+          </div>
+          <button class="icon-btn" id="gripClose" type="button" aria-label="Zavrieť" title="Zavrieť"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <div class="grip-list" id="gripList"></div>
+        <div class="grip-dlg-foot"><a class="btn btn-ghost" id="gripAll" href="hmaty.html"></a></div>
+      </div>
+    </dialog>
 
     <p class="notfound" id="notfound" hidden>Pieseň sa nenašla. <a href="kniznica.html">Späť do knižnice</a></p>
 
@@ -79,6 +99,7 @@
   <script src="js/lib/Tone.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/nav.js"></script>
   <script src="js/piesen.js"></script>
 </body>
 </html>

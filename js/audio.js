@@ -1,9 +1,9 @@
 // audio.js — zvukový engine postavený na Tone.js (vzorkované nástroje).
 // Prehráva reálne nahrávky: kontrabas (bas) a violu (kontra) cez Tone.Sampler,
 // takže zvuk = skutočný sláčikový nástroj, nie syntetický oscilátor.
-// Verejné API ostáva rovnaké (global.Sound): playNote / playChord /
-// playProgression / stop / isReady. Postupnosť hrá ako kapelu (umca-umca) cez
-// Tone.Transport; používa tie isté Bass/Kontra linky ako tréneri.
+// Verejné API (global.Sound): playNote / playChord (hmaty) a playSlots (spodky piesne
+// po dobách cez Tone.Transport, s Bass/Kontra linkami), playChords (postupy pre tréning,
+// zvuk kapely alebo „klavír") / stop / isReady.
 // Pozn.: globál NEpomenovať „Audio" — koliduje so vstavaným objektom prehliadača.
 (function (global) {
   'use strict';
@@ -16,6 +16,7 @@
   let out = null;          // limiter na výstupe (ochrana proti clippingu)
   let viola = null;        // Tone.Sampler — kontra (viola)
   let bass = null;         // Tone.Sampler — kontrabas
+  let piano = null;        // Tone.PolySynth — „čistý zvuk" (klavír) pre cvičenie ucha
 
   // Vytvorí vzorkové nástroje (raz). Vzorky sa načítavajú hneď pri štarte stránky,
   // aby boli pripravené, kým používateľ klikne; Tone kontext sa rozbehne až gestom.
@@ -41,10 +42,23 @@
     bass.volume.value = -3;
   }
 
-  // Doznievanie tónu po pustení (s). Tréneri (jeden tón / akord) nechajú tón dozniet;
+  // Čistý, presne naladený „klavírny" zvuk (syntéza, nič sa nesťahuje). Slúži na cvičenie
+  // ucha — harmónia v ňom znie zreteľne; kapela (viola + basa) je realistickejšia.
+  function makePiano() {
+    if (piano || !Tone) return;
+    makeInstruments();
+    const lp = new Tone.Filter(2600, 'lowpass').connect(out);
+    piano = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: 'triangle' },
+      envelope: { attack: 0.004, decay: 1.4, sustain: 0.18, release: 0.9 }
+    }).connect(lp);
+    piano.volume.value = -9;
+  }
+
+  // Doznievanie tónu po pustení (s). Samostatný tón / akord (hmaty) nechá tón dozniet;
   // spodky musia mať doznievanie krátke ako zdvihnutie sláčika — inak by dlhý dozvuk
   // prekryl dĺžky a pozastavenia zo štúdie (staccato, pauza za nepárnou osminou duvaja…).
-  const REL_TRAINER = { viola: 0.6, bass: 0.8 };
+  const REL_SINGLE = { viola: 0.6, bass: 0.8 };
   const REL_SLOTS = { viola: 0.1, bass: 0.15 };
   function setRelease(r) {
     if (viola) viola.release = r.viola;
@@ -52,9 +66,14 @@
   }
 
   // Rozbehne zvuk po geste používateľa (klik). Tone.start() musí byť v geste.
+  // Volá sa pri každom prehratí: ak prehliadač zvuk predtým zablokoval (prvý pokus
+  // nebol priamo v kliknutí), ďalšie kliknutie ho znova odomkne.
   function ensureStarted() {
     makeInstruments();
-    if (!started && Tone) { Tone.start(); started = true; }
+    if (Tone && Tone.context.state !== 'running') {
+      try { Tone.start(); } catch (e) { /* bez gesta prehliadač odmietne — skúsi sa pri ďalšom kliknutí */ }
+    }
+    started = true;
   }
 
   function instFor(voice) { return voice === 'bass' ? bass : viola; }
@@ -84,13 +103,25 @@
     } catch (e) { /* nič */ }
     if (viola && viola.loaded) viola.releaseAll();
     if (bass && bass.loaded) bass.releaseAll();
+    if (piano) piano.releaseAll();
+  }
+
+  // Basový tón (pitch class) do oktávy čo najbližšie k predchádzajúcemu — basa nerobí
+  // zbytočné skoky (princíp najmenšieho pohybu, Pávai s. 347). Rozsah E1–D3.
+  function nearBass(pc, prev) {
+    let best = null;
+    for (let m = 28; m <= 50; m++) {
+      if (((m % 12) + 12) % 12 !== pc) continue;
+      if (best === null || Math.abs(m - prev) < Math.abs(best - prev)) best = m;
+    }
+    return best;
   }
 
   // ---- Verejné API ----
 
   function playNote(pc, opts) {
     opts = opts || {};
-    ensureStarted(); stopAll(); setRelease(REL_TRAINER);
+    ensureStarted(); stopAll(); setRelease(REL_SINGLE);
     const inst = instFor(opts.voice);
     if (!inst || !inst.loaded) return;
     const note = noteOf(pc, opts.octave == null ? 3 : opts.octave);
@@ -100,64 +131,11 @@
   function playChord(pcs, opts) {
     opts = opts || {};
     if (!pcs || !pcs.length) return;
-    ensureStarted(); stopAll(); setRelease(REL_TRAINER);
+    ensureStarted(); stopAll(); setRelease(REL_SINGLE);
     const inst = instFor(opts.voice);
     if (!inst || !inst.loaded) return;
     const notes = voiceUpMidi(pcs, opts.octave == null ? 3 : opts.octave).map(midiToNote);
     inst.triggerAttackRelease(notes, opts.duration || 1.3);
-  }
-
-  // Prehrá postupnosť. opts.mode:
-  //   'bass'  — len basa, jeden držaný tón cez celý takt (na učenie prstokladu),
-  //   'band' (predvolené) — kapela: bas na ťažkú dobu + kontra na ľahkú (umca-umca).
-  // Používa rovnaké linky ako tréneri (Bass / Kontra) — zvuk = čo vidíš na obrazovke.
-  function playProgression(chords, opts) {
-    opts = opts || {};
-    if (!chords || !chords.length || !Tone) return 0;
-    ensureStarted(); stopAll(); setRelease(REL_TRAINER);
-
-    const bpm = opts.bpm || 104;
-    Tone.Transport.bpm.value = bpm;
-    const beat = 60 / bpm, barLen = beat * 4;
-    const bassLine = global.Bass ? global.Bass.computeLine(chords) : [];
-
-    if (opts.mode === 'bass') {
-      chords.forEach(function (ch, i) {
-        const p = bassLine[i] ? bassLine[i].bass[0] : null;
-        if (!p) return;
-        const note = noteOf(p.pc, 2);
-        Tone.Transport.schedule(function (time) {
-          if (bass && bass.loaded) bass.triggerAttackRelease(note, barLen * 0.92, time, 0.9);
-        }, i + ':0:0');
-      });
-    } else {
-      const kontraLine = global.Kontra ? global.Kontra.computeLine(chords) : [];
-      chords.forEach(function (ch, i) {
-        const bp = bassLine[i] ? bassLine[i].bass[0] : null;
-        const bnote = bp ? noteOf(bp.pc, 2) : null;
-        const knotes = kontraLine[i]
-          ? voiceUpMidi(kontraLine[i].dvojhmat.map(function (n) { return n.pc; }), 3).map(midiToNote)
-          : [];
-
-        [0, 2].forEach(function (b) { // bas na 1. a 3. dobe
-          if (!bnote) return;
-          Tone.Transport.schedule(function (time) {
-            if (bass && bass.loaded) bass.triggerAttackRelease(bnote, beat * 0.9, time, 0.95);
-          }, i + ':' + b + ':0');
-        });
-        [1, 3].forEach(function (b) { // kontra na 2. a 4. dobe
-          if (!knotes.length) return;
-          Tone.Transport.schedule(function (time) {
-            if (viola && viola.loaded) viola.triggerAttackRelease(knotes, beat * 0.7, time, 0.8);
-          }, i + ':' + b + ':0');
-        });
-      });
-    }
-
-    // Po dohraní postupnosti Transport sám zastav.
-    Tone.Transport.schedule(function () { stopAll(); }, chords.length + ':0:0');
-    Tone.Transport.start('+0.1');
-    return chords.length;
   }
 
   // ---- Prehrávanie po dobách (editor / pieseň) ----
@@ -267,15 +245,20 @@
     const chords = [];
     const idx = slots.map(function (c) { if (!c) return -1; chords.push(c); return chords.length - 1; });
     const bassLine = global.Bass ? global.Bass.computeLine(chords) : [];
-    const kontraLine = global.Kontra ? global.Kontra.computeLine(chords, opts.inst || 'viola') : [];
+    // kontraFixed: ručne vybrané hmaty (index = poradie akordu bez tichých dôb)
+    const kontraLine = global.Kontra ? global.Kontra.computeLine(chords, opts.inst || 'viola', opts.kontraFixed) : [];
 
+    let prevBass = 38; // D2
     slots.forEach(function (c, i) {
       const t0 = i * beat;
       if (opts.onStep) drawAtLater(t0, i);
       const k = idx[i];
       if (k < 0) return;
       const bp = bassLine[k] ? bassLine[k].bass[0] : null;
-      const bnote = bp ? noteOf(bp.pc, 2) : null;
+      // vlastná basová linka (tréning prechodov) má prednosť pred automatickou
+      const bpc = opts.bassPcs && opts.bassPcs[i] != null ? opts.bassPcs[i] : (bp ? bp.pc : null);
+      let bnote = null;
+      if (bpc != null) { prevBass = nearBass(bpc, prevBass); bnote = midiToNote(prevBass); }
       const knotes = kontraLine[k]
         ? voiceUpMidi(kontraLine[k].dvojhmat.map(function (n) { return n.pc; }), 3).map(midiToNote)
         : [];
@@ -306,8 +289,71 @@
     } else {
       Tone.Transport.schedule(function (time) {
         if (opts.onStep) drawAt(time, function () { opts.onStep(-1); });
+        if (opts.onEnd) drawAt(time, opts.onEnd);
         stopAll();
       }, total);
+    }
+    Tone.Transport.start('+0.1');
+    return total;
+  }
+
+  // Postup akordov pre tréning: jeden akord trvá `beatsPer` dôb (predvolene 2 = takt 2/4).
+  // opts: { bpm, sound: 'piano' | 'band', style (pre kapelu), beatsPer,
+  //         bassPcs: basový tón pre každú dobu (null = podľa pravidla), loop,
+  //         onStep(i) = index akordu (−1 na konci), onEnd }
+  // Kapela = spodky cez playSlots; klavír = akord držaný celý takt + basový tón na každú dobu.
+  function playChords(chords, opts) {
+    opts = opts || {};
+    if (!chords || !chords.length || !Tone) return 0;
+    const per = opts.beatsPer || 2;
+    const slots = [];
+    chords.forEach(function (c) { for (let k = 0; k < per; k++) slots.push(c); });
+    const step = opts.onStep ? function (i) { opts.onStep(i < 0 ? -1 : Math.floor(i / per)); } : null;
+    if (opts.sound !== 'piano') {
+      return playSlots(slots, {
+        bpm: opts.bpm, meter: '2/4', style: opts.style || 'estam', artic: 'auto', accent: null,
+        lengths: 'kdxx', mode: opts.mode || 'band', bassPcs: opts.bassPcs, loop: opts.loop,
+        onStep: step, onEnd: opts.onEnd
+      });
+    }
+    ensureStarted(); stopAll(); makePiano();
+    const bpm = opts.bpm || 90;
+    const beat = 60 / bpm;
+    const real = chords.filter(Boolean);
+    const line = global.Bass ? global.Bass.computeLine(real) : [];
+    let li = -1, prevBass = 38;
+    chords.forEach(function (c, ci) {
+      if (!c) return;
+      li += 1;
+      const t0 = ci * per * beat;
+      let up = voiceUpMidi(c.notes.map(function (n) { return n.pc; }), 4);
+      if (up[0] > 67) up = up.map(function (m) { return m - 12; });
+      const notes = up.map(midiToNote);
+      const vel = c.has7 ? 0.62 : 0.55;
+      Tone.Transport.schedule(function (time) { piano.triggerAttackRelease(notes, per * beat * 0.96, time, vel); }, t0);
+      const defPc = line[li] && line[li].bass[0] ? line[li].bass[0].pc : c.notes[0].pc;
+      for (let k = 0; k < per; k++) {
+        const si = ci * per + k;
+        const pc = opts.bassPcs && opts.bassPcs[si] != null ? opts.bassPcs[si] : defPc;
+        prevBass = nearBass(pc, prevBass);
+        const bn = midiToNote(prevBass);
+        Tone.Transport.schedule(function (time) { piano.triggerAttackRelease(bn, beat * 0.85, time, 0.75); }, t0 + k * beat);
+      }
+    });
+    if (step) chords.forEach(function (c, ci) {
+      Tone.Transport.schedule(function (time) { drawAt(time, function () { opts.onStep(ci); }); }, ci * per * beat);
+    });
+    const total = slots.length * beat;
+    if (opts.loop) {
+      Tone.Transport.loop = true;
+      Tone.Transport.loopStart = 0;
+      Tone.Transport.loopEnd = total;
+    } else {
+      Tone.Transport.schedule(function (time) {
+        if (opts.onStep) drawAt(time, function () { opts.onStep(-1); });
+        if (opts.onEnd) drawAt(time, opts.onEnd);
+        Tone.Transport.stop(); Tone.Transport.cancel(); Tone.Transport.position = 0;
+      }, total + 0.6);
     }
     Tone.Transport.start('+0.1');
     return total;
@@ -316,8 +362,10 @@
   global.Sound = {
     playNote: playNote,
     playChord: playChord,
-    playProgression: playProgression,
     playSlots: playSlots,
+    playChords: playChords,
+    unlock: ensureStarted,   // zavolať priamo v kliknutí, ak sa prehráva až neskôr
+    isRunning: function () { return !!(Tone && Tone.context.state === 'running'); },
     stop: stopAll,
     isReady: function () {
       return !!(viola && viola.loaded && bass && bass.loaded);

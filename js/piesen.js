@@ -16,7 +16,9 @@
   const song = id ? Store.get(id) : null;
   if (!song) { $('notfound').hidden = false; return; }
 
-  const state = { role: 'kontras', inst: 'viola' };
+  // Rola a nástroj sú spoločné nastavenia celej aplikácie (pamätajú sa).
+  const pref = Store.prefs();
+  const state = { role: pref.role, inst: pref.inst === 'husle' ? 'husle' : 'viola' };
   // Po dobách: slotParsed[i] = akord, ktorý znie v i-tej dobe (null = ticho na začiatku).
   const slotParsed = Store.slotChords(song).map(function (t) { return t ? Theory.parseChord(t) : null; });
   const parsed = [];   // karty / linky — len doby s akordom
@@ -37,12 +39,99 @@
     add(song.timeSig, 'mono');
     const acc = Store.ACCOMP.find(function (a) { return a.id === Store.accompOf(song); });
     if (acc) add('Spodky: ' + acc.label, 'peri');
-    add((song.tempo || 104) + ' BPM', 'mono');
     add(song.style);
     add(song.region);
     const d = DIFF[song.difficulty];
     if (d) add(d.label, d.cls);
   }
+
+  // ---- vlastné hmaty ----
+  // song.grips[nástroj][doba] = { chord, grip }. Výber platí pre celý úsek, kým znie
+  // ten istý akord (kľúč = prvá doba úseku). Keď sa akord na tom mieste v editore
+  // zmení, výber sa ignoruje.
+  const perBar = Store.slotsFor(song.timeSig);
+  const runStart = parsed.map(function (ch, i) {
+    let j = i;
+    while (j > 0 && cardSlot[j - 1] === cardSlot[j] - 1 && parsed[j - 1].token === ch.token) j--;
+    return j;
+  });
+  function hmatyUrl(ch) {
+    return 'hmaty.html?chord=' + encodeURIComponent(ch.token) + '&key=' + encodeURIComponent(song.key || '');
+  }
+  // fixed[i] = vybraný hmat pre i-ty akord (alebo null); úsek skipRun sa vynechá.
+  function fixedLine(skipRun) {
+    const g = (song.grips && song.grips[state.inst]) || {};
+    return parsed.map(function (ch, i) {
+      const r = runStart[i];
+      if (r === skipRun) return null;
+      const v = g[cardSlot[r]];
+      return v && v.chord === ch.token ? v.grip : null;
+    });
+  }
+  function setGrip(r, grip) {
+    song.grips = song.grips || {};
+    const g = song.grips[state.inst] = song.grips[state.inst] || {};
+    if (grip) g[cardSlot[r]] = { chord: parsed[r].token, grip: grip };
+    else delete g[cardSlot[r]];
+    Store.save(song);
+    renderGrid();
+    if (playing) play(); // nech hneď počuť nový hmat
+  }
+  function runBars(r) {
+    let e = r;
+    while (e + 1 < parsed.length && runStart[e + 1] === r) e++;
+    const a = Math.floor(cardSlot[r] / perBar) + 1, b = Math.floor(cardSlot[e] / perBar) + 1;
+    return a === b ? 'takt ' + a : 'takty ' + a + '–' + b;
+  }
+  function gripText(notes) {
+    return notes.map(function (n) {
+      return n.stringName + ': ' + n.note + ' (' + (n.isOpen ? 'prázdna' : n.finger + '. prst') + ')';
+    }).join(' · ');
+  }
+
+  // Okno s výberom hmatu pre akord na i-tej pozícii.
+  function openPicker(i) {
+    const r = runStart[i];
+    const ch = parsed[i];
+    const recKey = Kontra.gripKey(Kontra.computeLine(parsed, state.inst, fixedLine(r))[i].dvojhmat);
+    const curKey = Kontra.gripKey(Kontra.computeLine(parsed, state.inst, fixedLine(-1))[i].dvojhmat);
+    const dlg = $('gripDlg');
+    $('gripTitle').textContent = ch.token + ' — vyber hmat';
+    $('gripSub').textContent = 'Platí, kým znie tento akord (' + runBars(r) + '). Ostatné akordy sa mu prispôsobia.';
+    const list = $('gripList');
+    list.innerHTML = '';
+    // najprv spodné struny (C–G), v rámci nich odporúčaný hmat prvý
+    const lowest = function (c) { return Math.min(c.notes[0].stringIndex, c.notes[1].stringIndex); };
+    Kontra.allCandidates(ch, state.inst).sort(function (a, b) {
+      return lowest(a) - lowest(b) || (Kontra.gripKey(b) === recKey) - (Kontra.gripKey(a) === recKey);
+    }).forEach(function (c) {
+      const notes = c.notes.slice().sort(function (a, b) { return a.stringIndex - b.stringIndex; });
+      const key = Kontra.gripKey(c);
+      const on = key === curKey;
+      const opt = el('button', 'grip-opt' + (on ? ' on' : ''));
+      opt.type = 'button';
+      opt.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const head = el('div', 'grip-head');
+      head.appendChild(el('span', null, 'struny ' + notes[0].stringName + '–' + notes[1].stringName));
+      if (key === recKey) head.appendChild(el('span', 'pill amber', 'odporúčaný'));
+      opt.appendChild(head);
+      opt.appendChild(Fingerboard.render(state.inst, notes));
+      opt.appendChild(el('div', 'grip-txt', gripText(notes)));
+      opt.addEventListener('click', function () {
+        // odporúčaný = automatický výber (pri zmene okolia sa prispôsobí)
+        setGrip(r, key === recKey ? null : key);
+        dlg.close();
+        toast(key === recKey ? 'Odporúčaný hmat' : 'Hmat zmenený');
+      });
+      list.appendChild(opt);
+    });
+    $('gripAll').href = hmatyUrl(ch);
+    $('gripAll').textContent = 'Všetko o akorde ' + ch.token + ' →';
+    dlg.showModal();
+  }
+  $('gripClose').addEventListener('click', function () { $('gripDlg').close(); });
+  // klik mimo okna (na stmavené pozadie) ho zavrie
+  $('gripDlg').addEventListener('click', function (e) { if (e.target === $('gripDlg')) $('gripDlg').close(); });
 
   // ---- hmaty ----
   function renderGrid() {
@@ -61,19 +150,36 @@
       return;
     }
     const bassLine = Bass.computeLine(parsed);
-    const kontraLine = Kontra.computeLine(parsed, state.inst);
+    const fixed = fixedLine(-1);
+    const kontraLine = Kontra.computeLine(parsed, state.inst, fixed);
+    const kontraOn = state.role !== 'basista';
 
     parsed.forEach(function (ch, i) {
       const card = el('article', 'm-card');
       card.dataset.slot = cardSlot[i];
-      card.appendChild(el('div', 'ch', ch.token));
+      if (kontraOn) {
+        // Klik na akord (kartu) otvorí výber iného hmatu.
+        const btn = el('button', 'ch', ch.token);
+        btn.type = 'button';
+        btn.title = 'Vybrať iný hmat pre ' + ch.token;
+        card.appendChild(btn);
+        card.classList.add('pickable');
+        card.addEventListener('click', function () { openPicker(i); });
+      } else {
+        // Basista: klik na akord otvorí jeho podrobné hmaty v príručke.
+        const link = el('a', 'ch', ch.token);
+        link.href = hmatyUrl(ch);
+        link.title = 'Všetky hmaty akordu ' + ch.token;
+        card.appendChild(link);
+      }
       const b = bassLine[i];
       const k = kontraLine[i];
       const basName = b && b.bass[0] ? b.bass[0].note || b.bass[0].name : '–';
 
-      if (state.role !== 'basista' && k) {
+      if (kontraOn && k) {
         card.appendChild(Fingerboard.render(state.inst, k.dvojhmat));
         card.appendChild(el('div', 'lab kon', 'kontra ' + k.dvojhmat.map(function (n) { return n.note; }).join('–')));
+        if (fixed[i]) card.appendChild(el('span', 'pill amber m-mine', 'tvoj hmat'));
       }
       if (state.role !== 'kontras' && b) {
         card.appendChild(Fingerboard.render('kontrabas', b.bass));
@@ -89,20 +195,32 @@
       const btn = e.target.closest('button[data-v]');
       if (!btn) return;
       state[key] = btn.getAttribute('data-v');
+      Store.setPref(key, state[key]);
       $(segId).querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === btn ? 'true' : 'false'); });
       renderGrid();
     });
   }
 
   // ---- prehrávanie ----
+  // Hrajúci akord drží na obrazovke: keď jeho karta vyjde z okna, stránka sa
+  // posunie tak, aby bola hore a pod ňou boli vidieť ďalšie akordy.
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function keepInView(card) {
+    const r = card.getBoundingClientRect();
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+    if (r.top >= 0 && r.bottom <= vh) return;
+    card.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
   function markPlaying(i) {
     document.querySelectorAll('.m-card.playing').forEach(function (x) { x.classList.remove('playing'); });
     if (i < 0) return;
     const card = document.querySelector('.m-card[data-slot="' + i + '"]');
-    if (card) card.classList.add('playing');
+    if (card) { card.classList.add('playing'); keepInView(card); }
   }
-  $('play').addEventListener('click', function () {
+  let playing = false;
+  function play() {
     if (!parsed.length) return;
+    playing = true;
     Sound.playSlots(slotParsed, {
       bpm: song.tempo || 104,
       meter: song.timeSig || '2/4',
@@ -112,10 +230,51 @@
       lengths: Store.lengthsOf(song),
       mode: state.role === 'basista' ? 'bass' : 'band',
       inst: state.inst,
-      onStep: markPlaying
+      kontraFixed: fixedLine(-1),
+      onStep: function (i) { if (i < 0) playing = false; markPlaying(i); }
     });
+  }
+  function stop() { playing = false; Sound.stop(); markPlaying(-1); }
+  $('play').addEventListener('click', play);
+  $('stop').addEventListener('click', stop);
+
+  // Medzerník = prehrať / zastaviť (stránka sa pri hraní posúva a tlačidlá ujdú hore).
+  // Neplatí, keď je otvorené okno s hmatmi alebo kurzor stojí v poli na písanie.
+  function isSpace(e) { return e.code === 'Space' || e.key === ' '; }
+  function spaceIgnored(e) {
+    if ($('gripDlg').open) return true;
+    const t = e.target;
+    return !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== 'range'));
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!isSpace(e) || spaceIgnored(e)) return;
+    e.preventDefault(); // nescrolluj a nestláčaj tlačidlo, na ktorom je kurzor
+    if (e.repeat) return;
+    if (playing) stop(); else play();
   });
-  $('stop').addEventListener('click', function () { Sound.stop(); markPlaying(-1); });
+  document.addEventListener('keyup', function (e) {
+    if (isSpace(e) && !spaceIgnored(e)) e.preventDefault();
+  });
+
+  // ---- tempo ----
+  // Posuvník a −/+ menia tempo piesne a uložia ho (pri ďalšom otvorení ostane).
+  // Ak práve hrá, prehrávanie sa spustí odznova v novom tempe.
+  const TEMPO_MIN = 40, TEMPO_MAX = 200;
+  function showTempo(v) {
+    v = Math.max(TEMPO_MIN, Math.min(TEMPO_MAX, Math.round(v) || 104));
+    song.tempo = v;
+    $('tempo').value = v;
+    $('tempoOut').textContent = v + ' BPM';
+  }
+  function commitTempo() {
+    Store.save(song);
+    if (playing) play();
+  }
+  $('tempo').addEventListener('input', function () { showTempo(+$('tempo').value); });
+  $('tempo').addEventListener('change', commitTempo);
+  $('tempoDown').addEventListener('click', function () { showTempo(song.tempo - 5); commitTempo(); });
+  $('tempoUp').addEventListener('click', function () { showTempo(song.tempo + 5); commitTempo(); });
+  showTempo(song.tempo || 104);
 
   // ---- zdieľanie / stiahnutie ----
   let toastTimer = null;
@@ -144,6 +303,10 @@
     toast('Pieseň stiahnutá ako .json');
   });
 
+  // Prepínače nastav podľa uložených nastavení.
+  [['role', state.role], ['inst', state.inst]].forEach(function (p) {
+    $(p[0]).querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x.getAttribute('data-v') === p[1] ? 'true' : 'false'); });
+  });
   wireSeg('role', 'role');
   wireSeg('inst', 'inst');
   renderHead();

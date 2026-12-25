@@ -1,5 +1,5 @@
 // editor.js — tvorba/úprava piesne: metadáta, paleta akordov, takty s políčkami
-// (počet políčok = počet dôb podľa metra), prehrávanie úseku, náhľad bas/kontra, uloženie.
+// (počet políčok = počet dôb podľa metra), prehrávanie úseku, uloženie.
 // Políčko sa dá kedykoľvek prepísať alebo vymazať — prázdne políčko ostane a znamená
 // „pokračuje predchádzajúci akord" (akord len v 1. políčku platí pre celý takt).
 (function () {
@@ -117,7 +117,7 @@
     $('edTime').addEventListener('change', function () {
       state.song.timeSig = $('edTime').value;
       Store.normalizeSlots(state.song);
-      renderBars(); renderPreview();
+      renderBars();
     });
     $('edAccomp').addEventListener('change', function () {
       state.song.accomp = $('edAccomp').value;
@@ -179,7 +179,6 @@
     state.song.bars[f.t].chords[f.s] = tok;
     const inp = slotInput(f.t, f.s);
     if (inp) { inp.value = tok; inp.classList.remove('bad'); }
-    renderPreview();
     focusSlot(nextSlot(f));
   }
   function firstEmpty() {
@@ -210,7 +209,7 @@
   function addTakt() {
     state.song.bars.push({ chords: new Array(slots()).fill('') });
     state.rangeEnd = null;
-    renderBars(); renderPreview();
+    renderBars();
     focusSlot({ t: state.song.bars.length - 1, s: 0 });
   }
   function deleteTakt(t) {
@@ -222,7 +221,7 @@
     state.active = Math.min(state.active, state.song.bars.length - 1);
     state.rangeEnd = null;
     state.focus = null;
-    renderBars(); renderPreview(); updatePlayLabel();
+    renderBars(); updatePlayLabel();
   }
 
   // Úsek na prehrávanie: klik na číslo/okraj taktu = začiatok, Shift+klik / podržanie = koniec.
@@ -280,7 +279,6 @@
           const v = inp.value.trim();
           state.song.bars[ti].chords[si] = v;
           inp.classList.toggle('bad', !!v && !Theory.parseChord(v));
-          renderPreview();
         });
         inp.addEventListener('keydown', function (e) {
           const f = { t: ti, s: si };
@@ -328,28 +326,6 @@
     else if (r.from === r.to) t = 'Prehrať ' + (r.from + 1) + '. takt';
     else t = 'Prehrať takty ' + (r.from + 1) + '–' + (r.to + 1);
     $('playLabel').textContent = t;
-  }
-
-  // ---- náhľad bas/kontra ----
-  function renderPreview() {
-    const host = $('preview');
-    host.innerHTML = '';
-    const parsed = Store.flatChords(state.song).map(function (t) { return Theory.parseChord(t); }).filter(Boolean);
-    if (!parsed.length) {
-      host.appendChild(el('p', 'hint', 'Zatiaľ žiadne akordy — napíš ich do políčok alebo vyber z palety.'));
-      return;
-    }
-    const bassLine = window.Bass ? Bass.computeLine(parsed) : [];
-    const kontraLine = window.Kontra ? Kontra.computeLine(parsed, 'viola') : [];
-    parsed.forEach(function (ch, i) {
-      const col = el('div', 'prev-col');
-      col.appendChild(el('div', 'ch', ch.token));
-      const bn = bassLine[i] && bassLine[i].bass[0] ? bassLine[i].bass[0].note : '–';
-      col.appendChild(el('div', 'bas', 'bas ' + bn));
-      const kn = kontraLine[i] ? kontraLine[i].dvojhmat.map(function (n) { return n.note; }).join('–') : '–';
-      col.appendChild(el('div', 'kon', 'kontra ' + kn));
-      host.appendChild(col);
-    });
   }
 
   // ---- prehrávanie ----
@@ -406,7 +382,6 @@
   bindFields();
   buildPalette();
   renderBars();
-  renderPreview();
 
   $('play').addEventListener('click', play);
   $('stop').addEventListener('click', stop);

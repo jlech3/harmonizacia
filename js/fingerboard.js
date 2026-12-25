@@ -21,7 +21,10 @@
   }
 
   // Vytvorí <svg> hmatníka pre nástroj a zoznam hmatov (placements).
-  function render(instrumentId, placements) {
+  // opts.onPick(stringIndex, semis) — hmatník je klikací (tréning): každé miesto
+  // struna × poltón 0–7 je tlačidlo; opts.mark = { 'si:semis': 'ok' | 'bad' } zafarbí krúžok.
+  function render(instrumentId, placements, opts) {
+    opts = opts || {};
     const inst = global.Instruments.INSTRUMENTS[instrumentId];
     const strings = inst.strings;
     const n = strings.length;
@@ -64,6 +67,20 @@
     // Pražcová čiara (nut) vľavo.
     svg.appendChild(el('line', { x1: padL, y1: top, x2: padL, y2: bot, class: 'fb-nut' }));
 
+    // Klikacie miesta (pod hmatmi, aby klik na krúžok tiež fungoval).
+    if (opts.onPick) {
+      svg.classList.add('fb-pick');
+      strings.forEach(function (str, i) {
+        for (let s = 0; s <= maxS; s++) {
+          const hit = el('rect', { x: sx(s) - colW / 2, y: sy(i) - rowH / 2, width: colW, height: rowH, class: 'fb-hit' });
+          hit.setAttribute('role', 'button');
+          hit.setAttribute('aria-label', 'Struna ' + str.name + ', ' + (s === 0 ? 'prázdna' : s + '. poltón'));
+          hit.addEventListener('click', function () { opts.onPick(i, s); });
+          svg.appendChild(hit);
+        }
+      });
+    }
+
     // Hmaty.
     placements.forEach(function (p) {
       const y = sy(p.stringIndex);
@@ -86,6 +103,11 @@
         }));
       }
 
+      const mark = opts.mark && opts.mark[p.stringIndex + ':' + p.semis];
+      if (mark) {
+        g.appendChild(el('circle', { cx: x, cy: y, r: 21, fill: 'none', stroke: mark === 'ok' ? '#34D3C0' : '#FF6B61', 'stroke-width': 3 }));
+      }
+      if (opts.onPick) g.setAttribute('pointer-events', 'none');
       const c = el('circle', { cx: x, cy: y, r: 15 });
       if (p.isOpen) {
         c.setAttribute('fill', '#fff');

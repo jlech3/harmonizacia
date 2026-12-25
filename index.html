@@ -27,11 +27,11 @@
     <header class="hero">
       <div class="hero-copy">
         <p class="eyebrow">Cvičebnica ľudovej harmónie</p>
-        <h1 class="display">Harmonizuj ľudové piesne.</h1>
-        <p class="lead">Zapíš akordy a hneď počuješ aj vidíš basovú a kontra linku — s reálnymi hmatmi na kontrabas, violu a husle.</p>
+        <h1 class="display">Nauč sa harmonizovať ľudovky.</h1>
+        <p class="lead">Krátky denný tréning, piesne so spodkami podľa štúdie a hmaty basy aj kontry — všetko na jednom mieste.</p>
         <div class="cta-row">
-          <a class="btn btn-grad" href="kniznica.html">Otvoriť knižnicu</a>
-          <a class="btn btn-ghost" href="editor.html">Nová pieseň</a>
+          <a class="btn btn-grad" href="trening.html">Denný tréning</a>
+          <a class="btn btn-ghost" href="kniznica.html">Piesne</a>
         </div>
       </div>
 
@@ -42,46 +42,56 @@
         </div>
         <div id="heroBoard"></div>
         <div class="preview-player">
-          <a class="play-circle" href="kniznica.html" aria-label="Otvoriť knižnicu">
+          <a class="play-circle" href="hmaty.html?chord=a&amp;key=a-mol" aria-label="Otvoriť hmaty akordu a mol">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>
           </a>
           <span class="track"><i></i></span>
-          <span class="mono muted" style="font-size:.78rem">0:12</span>
+          <a class="mono muted" style="font-size:.78rem" href="hmaty.html?chord=a&amp;key=a-mol">hmaty →</a>
         </div>
       </aside>
     </header>
 
-    <nav class="bento" aria-label="Rozcestník">
-      <a class="tile tile-big amber-tint" href="kniznica.html">
+    <section class="bento" aria-label="Rozcestník">
+      <a class="tile tile-big amber-tint" href="trening.html">
         <div class="tile-head">
-          <span class="chip amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+          <span class="chip amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
           <div>
-            <h2>Knižnica piesní</h2>
-            <p class="tile-desc">Tvoje harmonizácie — vytvor, otvor a prehraj.</p>
+            <h2>Denný tréning</h2>
+            <p class="tile-desc">Pár minút denne — učí ťa harmonizovať krok za krokom.</p>
           </div>
         </div>
-        <div class="song-mini" id="heroSongs"></div>
-        <span class="tile-link">Otvoriť knižnicu →</span>
+        <div class="tr-mini">
+          <span class="pill amber">Na čo zmeniť: šablóny z praxe</span>
+          <span class="pill peri">Dvojhmaty na viole</span>
+          <span class="pill coral">Basa: vedúci tón a prechody</span>
+          <span class="pill teal">D dur · G dur · C dur · a mol</span>
+        </div>
+        <span class="tile-link">Otvoriť tréning →</span>
       </a>
 
       <div class="bento-right">
-        <a class="tile teal-tint" href="akordy.html">
-          <span class="chip teal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></span>
-          <h2>Hmaty akordov</h2>
-          <p class="tile-desc">Vyber akord a pozri si hmaty.</p>
-        </a>
-        <div class="trio">
-          <a class="tile small coral-tint" href="basista.html">
-            <span class="chip coral" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8c1 0 1.5 1.5 2.5 1.5S6 6 7 6s1.5 3.5 2.5 3.5S11 8 12 8"/><path d="M12 16c1 0 1.5-1.5 2.5-1.5S16 18 17 18s1.5-3.5 2.5-3.5S21 16 22 16"/></svg></span>
-            <h2>Tréner basy</h2>
-          </a>
-          <a class="tile small peri-tint" href="kontras.html">
-            <span class="chip peri" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><path d="M9 9l12-2"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
-            <h2>Tréner kontry</h2>
-          </a>
+        <div class="tile coral-tint">
+          <div class="tile-head">
+            <span class="chip coral" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+            <div>
+              <h2>Piesne</h2>
+              <p class="tile-desc">Akordy, spodky a hmaty piesne — ako basista aj kontráš.</p>
+            </div>
+          </div>
+          <div class="song-mini" id="heroSongs"></div>
+          <a class="tile-link" href="kniznica.html">Všetky piesne →</a>
         </div>
+        <a class="tile small teal-tint" href="hmaty.html">
+          <div class="tile-head">
+            <span class="chip teal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></span>
+            <div>
+              <h2>Hmaty</h2>
+              <p class="tile-desc">Ľubovoľný akord — dvojhmaty kontry a bas.</p>
+            </div>
+          </div>
+        </a>
       </div>
-    </nav>
+    </section>
 
     <footer class="foot">
       <span>Harmonizácia — ľudová harmónia pre basu a kontru</span>
@@ -94,6 +104,7 @@
   <script src="js/fingerboard.js"></script>
   <script src="js/kontra.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/nav.js"></script>
   <script src="js/hub.js"></script>
 </body>
 </html>

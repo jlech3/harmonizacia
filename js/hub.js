@@ -43,8 +43,6 @@
       meta.textContent = keyDisplay(s.key) + ' · ' + (s.tempo || '–');
       a.appendChild(nm);
       a.appendChild(meta);
-      // klik na riadok nesmie preskočiť na knižnicu (dlaždica je tiež odkaz)
-      a.addEventListener('click', function (e) { e.stopPropagation(); });
       host.appendChild(a);
     });
   }

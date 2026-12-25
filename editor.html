@@ -77,14 +77,9 @@
             <button class="btn btn-soft" id="stop" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop</button>
             <button class="loop-toggle" id="loop" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>Opakovať úsek</button>
           </div>
-          <p class="hint">Políčka = doby v takte. Píš, prepisuj aj mazanie kdekoľvek — prázdne políčko pokračuje predchádzajúcim akordom. <strong>＋</strong> pridá takt, <strong>×</strong> pri čísle ho zmaže. <strong>Klik na číslo taktu</strong> = odkiaľ hrať, <strong>Shift + klik</strong> (mobil: podrž) = koniec úseku.</p>
+          <p class="hint">Políčka = doby v takte. Píš, prepisuj aj mazanie kdekoľvek — prázdne políčko pokračuje predchádzajúcim akordom. <strong>＋</strong> pridá takt, <strong>×</strong> pri čísle ho zmaže. <strong>Klik na číslo taktu</strong> = odkiaľ hrať, <strong>Shift + klik</strong> (mobil: podrž) = koniec úseku. Hmaty basy a kontry uvidíš po uložení v zobrazení piesne.</p>
         </div>
 
-        <div class="card" style="display:flex;flex-direction:column;gap:14px">
-          <h2 class="panel-title">Náhľad sprievodu — basa a kontra</h2>
-          <div class="prev-cols" id="preview"></div>
-          <p class="hint">Prehraj a over, či harmónia sedí. V zobrazení piesne vidíš aj hmaty na hmatníku.</p>
-        </div>
       </div>
     </div>
 
@@ -101,6 +96,7 @@
   <script src="js/lib/Tone.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/nav.js"></script>
   <script src="js/editor.js"></script>
 </body>
 </html>

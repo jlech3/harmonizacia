@@ -197,6 +197,23 @@
     return out;
   }
 
+  // Nastavenia používateľa platné pre celú aplikáciu (rola, nástroj kontry…).
+  //   role: 'basista' | 'kontras' | 'oboje',  inst: 'viola' | 'husle'
+  const PREFS_KEY = 'harmonizacia.prefs.v1';
+  const PREF_DEFAULTS = { role: 'kontras', inst: 'viola' };
+  function prefs() {
+    try {
+      const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
+      return Object.assign({}, PREF_DEFAULTS, p && typeof p === 'object' ? p : {});
+    } catch (e) { return Object.assign({}, PREF_DEFAULTS); }
+  }
+  function setPref(name, value) {
+    const p = prefs();
+    p[name] = value;
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) { /* súkromný režim */ }
+    return p;
+  }
+
   function exportJSON() { return JSON.stringify(readAll(), null, 2); }
   function importJSON(str, replace) {
     let incoming;
@@ -221,7 +238,15 @@
       bars: [ {chords:['G','G']}, {chords:['D7','D7']}, {chords:['G','G']}, {chords:['C','G']} ] },
     { title: 'Kysucký valčík', key: 'D-dur', tempo: 116, timeSig: '3/4',
       style: 'Valčík', region: 'Kysuce', difficulty: 'zaciatocnik', videoUrl: '',
-      bars: [ {chords:['D','D','D']}, {chords:['A7','A7','A7']}, {chords:['D','D','D']}, {chords:['A7','A7','D']} ] }
+      bars: [ {chords:['D','D','D']}, {chords:['A7','A7','A7']}, {chords:['D','D','D']}, {chords:['A7','A7','D']} ] },
+    // Prepis z notovníka (fotka od používateľa): predohra + sloha, refrén s 1. voltou,
+    // refrén s 2. voltou — opakovanie je vypísané, aplikácia nemá repetície.
+    { title: 'Pod úbočou', key: 'c-mol', tempo: 100, timeSig: '2/4',
+      style: '', region: '', difficulty: '', videoUrl: '',
+      bars: ('c|c|c|B|D|D7|g D|g B7|Es|Es|F|F F7|B F|B B7|' +
+             'Es|Es|F|F F7|B|g|c|B|D|D7|g D7|g B7|' +
+             'Es|Es|F|F F7|B|g|c|B|D|D7|g D7|g|g')
+        .split('|').map(function (t) { const a = t.split(' '); return { chords: [a[0], a[1] || ''] }; }) }
   ];
   function seedIfEmpty() {
     try {
@@ -255,6 +280,8 @@
     resolveArtic: resolveArtic,
     slotsFor: slotsFor,
     normalizeSlots: normalizeSlots,
+    prefs: prefs,
+    setPref: setPref,
     exportJSON: exportJSON,
     importJSON: importJSON
   };

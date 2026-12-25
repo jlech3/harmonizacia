@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#16131C">
+  <title>Hmaty — Harmonizácia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Geist+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="wrap">
+    <nav class="nav">
+      <a class="brand" href="index.html" aria-label="Harmonizácia — domov">
+        <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><path d="M9 9l12-2"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+        <span class="wordmark">Harmonizácia</span>
+      </a>
+      <button class="avatar" type="button" aria-label="Účet (čoskoro)" title="Účet — čoskoro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg></button>
+    </nav>
+
+    <div class="sub-head">
+      <div>
+        <p class="eyebrow">Príručka</p>
+        <h1 class="sub-title">Hmaty</h1>
+      </div>
+    </div>
+    <p class="hint" style="margin-top:8px">Vyber akord — uvidíš jeho zloženie, dvojhmaty kontry na viole aj husliach a kde chytíš bas na kontrabase.</p>
+
+    <section class="card hm-pick" aria-label="Výber akordu">
+      <label class="field hm-key"><span>Tónina</span><select id="key" class="control"></select></label>
+      <div class="hm-chords">
+        <span class="field-lbl">Akordy tóniny</span>
+        <div class="palette" id="chords"></div>
+      </div>
+      <label class="field hm-own"><span>Iný akord</span>
+        <input id="own" class="control" placeholder="napr. Fis7, g0, B" autocomplete="off" spellcheck="false" maxlength="6"></label>
+    </section>
+
+    <section id="detail" class="hm-detail" aria-live="polite"></section>
+
+    <footer class="foot">
+      <span>Hmaty — kontra a basa v 1. polohe</span>
+      <span>v1 · lokálne</span>
+    </footer>
+  </div>
+
+  <script src="js/theory.js"></script>
+  <script src="js/instruments.js"></script>
+  <script src="js/fingerboard.js"></script>
+  <script src="js/kontra.js"></script>
+  <script src="js/bass.js"></script>
+  <script src="js/lib/Tone.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/hmaty.js"></script>
+</body>
+</html>
