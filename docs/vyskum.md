@@ -1,6 +1,6 @@
 # Výskum: harmonizácia a sprievod v ľudovej hudbe (z praxe)
 
-Zistenia zo štúdií, z ktorých vychádza denný tréning. Prečítané priamo z textov (2026-11),
+Zistenia zo štúdií, z ktorých vychádzal denný tréning (zrušený 26. 12. 2026). Prečítané priamo z textov (2026-11),
 čísla strán sú podľa originálov. Citácie sú parafrázované.
 
 ## Zdroje
@@ -98,7 +98,7 @@ Zistenia zo štúdií, z ktorých vychádza denný tréning. Prečítané priamo
   opravovali ho len pri veľkých chybách.
 - Akordy pomenúvali číslami podľa prsta (G = 1, C = 2, A = 3…) — názvy poznali až od zberateľov.
 
-## Čo z toho robí tréning
+## Čo z toho vyplývalo pre tréning
 | Zistenie | Cvičenie |
 |---|---|
 | šablóny = kľúč (3) | **Doplň akord**, **Čo príde ďalej** — knižnica šablón po úrovniach |

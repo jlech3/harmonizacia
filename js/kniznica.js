@@ -1,113 +1,52 @@
-// kniznica.js — zoznam piesní: vykreslenie, hľadanie, filter, mazanie.
+// kniznica.js — zoznam piesní: hľadanie, otvorenie, nová pieseň, mazanie s možnosťou vrátiť.
 (function () {
   'use strict';
 
-  const DIFF = {
-    zaciatocnik: { label: 'Začiatočník', cls: 'teal' },
-    mierne: { label: 'Mierne pokročilý', cls: 'amber' },
-    pokrocily: { label: 'Pokročilý', cls: 'coral' }
-  };
+  const app = document.getElementById('app');
+  const state = { text: '', gone: null };
+  let timer = null;
 
-  const grid = document.getElementById('grid');
-  const empty = document.getElementById('empty');
-  const countEl = document.getElementById('libCount');
-  const searchEl = document.getElementById('search');
-  const filtersEl = document.getElementById('filters');
+  // Hľadá bez ohľadu na dĺžne, mäkčene a veľké písmená.
+  function plain(x) { return String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
+  function titleOf(s) { return s.title || 'Bez názvu'; }
 
-  const state = { q: '', diff: 'all' };
-
-  function keyDisplay(id) {
-    const k = window.Theory && Theory.getKey ? Theory.getKey(id) : null;
-    return k ? k.display : (id || '').replace('-', ' ');
-  }
-
-  const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>';
-  const ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>';
-
-  function el(tag, cls, text) {
-    const e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text != null) e.textContent = text;
-    return e;
-  }
-
-  function card(song) {
-    const c = el('article', 'song-card');
-
-    const top = el('div', 'sc-top');
-    top.appendChild(pill(keyDisplay(song.key), 'mono'));
-    const d = DIFF[song.difficulty];
-    if (d) top.appendChild(pill(d.label, d.cls));
-    c.appendChild(top);
-
-    const h = el('h3');
-    const link = el('a', null, song.title || 'Bez názvu');
-    link.href = 'piesen.html?id=' + encodeURIComponent(song.id);
-    h.appendChild(link);
-    c.appendChild(h);
-
-    c.appendChild(el('p', 'genre', song.style || '—'));
-
-    const foot = el('div', 'sc-foot');
-    foot.appendChild(el('span', 'bpm', (song.tempo || '–') + ' BPM'));
-    const actions = el('div');
-    actions.style.cssText = 'display:flex;gap:8px;align-items:center';
-    const del = el('button', 'sc-del');
-    del.type = 'button';
-    del.title = 'Zmazať pieseň';
-    del.setAttribute('aria-label', 'Zmazať pieseň');
-    del.innerHTML = ICON_TRASH;
-    del.addEventListener('click', function () {
-      if (confirm('Zmazať pieseň „' + (song.title || 'Bez názvu') + '"? Nedá sa vrátiť.')) {
-        Store.remove(song.id);
-        render();
-      }
-    });
-    const play = el('a', 'sc-play');
-    play.href = 'piesen.html?id=' + encodeURIComponent(song.id);
-    play.setAttribute('aria-label', 'Otvoriť a prehrať');
-    play.innerHTML = ICON_PLAY;
-    actions.appendChild(del);
-    actions.appendChild(play);
-    foot.appendChild(actions);
-    c.appendChild(foot);
-    return c;
-  }
-
-  function pill(text, cls) {
-    const p = el('span', 'pill' + (cls ? ' ' + cls : ''), text);
-    return p;
-  }
-
-  function matches(song) {
-    if (state.diff !== 'all' && song.difficulty !== state.diff) return false;
-    if (!state.q) return true;
-    const hay = [song.title, song.style, song.region, keyDisplay(song.key)].join(' ').toLowerCase();
-    return hay.indexOf(state.q) !== -1;
-  }
-
-  function render() {
+  function draw() {
     const all = Store.list();
-    const shown = all.filter(matches);
-    countEl.textContent = all.length + (all.length === 1 ? ' pieseň' : (all.length < 5 ? ' piesne' : ' piesní'));
-    grid.innerHTML = '';
-    shown.forEach(function (s) { grid.appendChild(card(s)); });
-    empty.hidden = shown.length > 0;
+    const q = plain(state.text);
+    const shown = all.filter(function (s) {
+      return plain([titleOf(s), Theory.getKey(s.key).display, s.region, s.style].join(' ')).indexOf(q) !== -1;
+    });
+    UI.draw(app,
+      '<div class="list-head"><h1>Piesne</h1><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>' +
+      '<input id="find" type="text" value="' + UI.esc(state.text) + '" placeholder="Hľadať" aria-label="Hľadať pieseň" autocomplete="off" spellcheck="false">' +
+      '<button type="button" class="x" data-do="clear" aria-label="Vymazať hľadanie"' + (state.text ? '' : ' hidden') + '>×</button></div>' +
+      '<a class="btn" href="editor.html">Nová pieseň</a></div>' +
+      (shown.length ? '<section class="songs" aria-label="Zoznam piesní">' + shown.map(function (s) {
+        return '<div class="song-card" data-key="' + UI.esc(s.id) + '"><a href="piesen.html?id=' + encodeURIComponent(s.id) + '"><strong>' + UI.esc(titleOf(s)) + '</strong><span>' + Theory.getKey(s.key).display + '</span></a>' +
+          '<button type="button" class="x" data-do="remove" data-v="' + UI.esc(s.id) + '" title="Zmazať pieseň" aria-label="Zmazať pieseň ' + UI.esc(titleOf(s)) + '">×</button></div>';
+      }).join('') + '</section>' : '<p class="songs-none">' + (all.length ? 'Takú pieseň tu nemáš.' : 'Zatiaľ tu nemáš žiadnu pieseň.') + '</p>') +
+      (state.gone ? '<div class="undo" role="status"><span>Zmazané: ' + UI.esc(titleOf(state.gone)) + '</span><button type="button" data-do="undo">Vrátiť</button></div>' : ''));
   }
 
-  searchEl.addEventListener('input', function () {
-    state.q = searchEl.value.trim().toLowerCase();
-    render();
+  UI.actions(app, {
+    clear: function () { state.text = ''; draw(); document.getElementById('find').focus(); },
+    remove: function (id) {
+      state.gone = Store.get(id);
+      Store.remove(id);
+      clearTimeout(timer);
+      timer = setTimeout(function () { state.gone = null; draw(); }, 10000);
+      draw();
+    },
+    undo: function () {
+      clearTimeout(timer);
+      if (state.gone) Store.restore(state.gone);
+      state.gone = null;
+      draw();
+    }
   });
-  filtersEl.addEventListener('click', function (e) {
-    const btn = e.target.closest('button[data-f]');
-    if (!btn) return;
-    state.diff = btn.getAttribute('data-f');
-    filtersEl.querySelectorAll('button').forEach(function (b) {
-      b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
-    });
-    render();
-  });
-
-  render();
+  app.addEventListener('input', function (e) { if (e.target.id === 'find') { state.text = e.target.value; draw(); } });
+  app.addEventListener('keydown', function (e) { if (e.target.id === 'find' && e.key === 'Escape') { state.text = ''; draw(); } });
+  // návrat tlačidlom Späť: prehliadač môže ukázať starú podobu stránky
+  window.addEventListener('pageshow', function (e) { if (e.persisted) draw(); });
+  draw();
 })();

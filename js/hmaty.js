@@ -1,235 +1,93 @@
-// hmaty.js — príručka hmatov: jeden akord = zloženie, dvojhmaty kontry (viola/husle)
-// a basový tón na kontrabase. Jediné miesto v aplikácii, kde sa hmaty akordu ukazujú
-// podrobne; pieseň aj tréning sem odkazujú (hmaty.html?chord=E7&key=a-mol).
+// hmaty.js — príručka: napíš alebo vyber akord → zloženie, všetky hmaty a ich zvuk.
+// Odkaz priamo na akord: hmaty.html?chord=E7&key=a-mol
 (function () {
   'use strict';
 
-  const $ = function (id) { return document.getElementById(id); };
-  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-
+  const app = document.getElementById('app');
+  const INST = [{ id: 'viola', label: 'Viola' }, { id: 'husle', label: 'Husle' }, { id: 'kontrabas', label: 'Basa' }];
   const params = new URLSearchParams(location.search);
-  const prefs = Store.prefs();
+  const pref = Store.prefs();
+  const key = Theory.getKey(params.get('key') || pref.hmatyKey || 'D-dur');
+  const asked = Theory.parseChord(params.get('chord'));
   const state = {
-    key: Theory.getKey(params.get('key') || 'D-dur').id,
-    token: params.get('chord') || '',
-    inst: prefs.inst === 'husle' ? 'husle' : 'viola',
-    role: prefs.role
+    inst: INST.some(function (x) { return x.id === pref.hmatyInst; }) ? pref.hmatyInst : 'viola',
+    key: key.id, chord: asked ? asked.token : key.chords[0], text: '', grip: 0
   };
 
-  // Akord tóniny (z Theory.functionsFor / extraChords) → token, ktorému rozumie parseChord.
-  function tokenOf(ch) {
-    const root = ch.notes[0].name;
-    switch (ch.quality) {
-      case 'mol': return root.toLowerCase();
-      case 'dur7': return root + '7';
-      case 'dim': return root + '0';
-      case 'dur': return root;
-      default: return null; // zväčšený a pod. — parseChord ich nepozná
-    }
-  }
-  // Akordy tóniny s funkciou: T, S, D7 a ďalšie stupne.
-  function keyChords(key) {
-    const f = Theory.functionsFor(key);
-    const list = [
-      { ch: f.T, label: 'T', main: true }, { ch: f.S, label: 'S', main: true }, { ch: f.D, label: 'D', main: true }
-    ];
-    Theory.extraChords(key).forEach(function (ch) { list.push({ ch: ch, label: ch.degree + '.', main: false }); });
-    const seen = {};
-    return list.map(function (it) { return { token: tokenOf(it.ch), label: it.label, main: it.main, fnName: it.ch.fnName }; })
-      .filter(function (it) { if (!it.token || seen[it.token]) return false; seen[it.token] = true; return true; });
-  }
-  function pcsKey(chord) { return chord.notes.map(function (n) { return n.pc; }).sort().join(','); }
-  // Funkcia akordu v zvolenej tónine (ak tam patrí).
-  function functionInKey(chord) {
-    const key = Theory.getKey(state.key);
-    const want = pcsKey(chord);
-    const hit = keyChords(key).find(function (it) { const c = Theory.parseChord(it.token); return c && pcsKey(c) === want; });
-    return hit ? hit.fnName + ' v tónine ' + key.display : null;
+  // Všetky hmaty akordu: najprv spodné dve struny, v rámci nich najpohodlnejšie.
+  function gripsOf(chord) {
+    if (state.inst === 'kontrabas') return Bass.places(chord).map(function (p) { return [p]; });
+    const cost = function (g) { return g[0].semis + g[1].semis; };
+    const low = function (g) { return Math.min(g[0].stringIndex, g[1].stringIndex); };
+    return Kontra.allCandidates(chord, state.inst).map(function (c) {
+      return c.notes.slice().sort(function (a, b) { return a.stringIndex - b.stringIndex; });
+    }).sort(function (a, b) { return low(a) - low(b) || cost(a) - cost(b); });
   }
 
-  function fullName(chord) {
-    const r = chord.notes[0].name;
-    if (chord.has7) return r + '7 — dominantný septakord';
-    if (chord.quality === 'dim') return r + ' zmenšený';
-    return r + (chord.quality === 'mol' ? ' mol' : ' dur');
+  function chordButtons(list) {
+    return '<div class="chords" role="group" aria-label="Akordy na výber">' + list.map(function (t) {
+      return '<button type="button" data-do="chord" data-v="' + UI.esc(t) + '" aria-pressed="' + (t === state.chord) + '">' + UI.esc(t) + '</button>';
+    }).join('') + '</div>';
   }
 
-  // ---- výber ----
-  function fillKeys() {
-    const sel = $('key');
-    Theory.KEYS.forEach(function (k) {
-      const o = document.createElement('option');
-      o.value = k.id; o.textContent = k.display;
-      sel.appendChild(o);
-    });
-    sel.value = state.key;
-    sel.addEventListener('change', function () {
-      state.key = sel.value;
-      state.token = keyChords(Theory.getKey(state.key))[0].token;
-      $('own').value = '';
-      update();
-    });
+  function draw() {
+    const chord = Theory.parseChord(state.chord);
+    const grips = gripsOf(chord);
+    const at = Math.min(state.grip, grips.length - 1);
+    const typing = state.text.trim() !== '';
+    const found = typing ? Theory.suggest(state.text) : Theory.getKey(state.key).chords;
+    const len = chord.token.length;
+    UI.draw(app,
+      '<div class="grips-left"><h1>Hmaty</h1>' + UI.pills('inst', INST, state.inst, 'Nástroj') +
+      '<div class="pick"><select class="select" id="key" aria-label="Tónina">' + UI.keyOptions(state.key) + '</select>' +
+      '<div class="search' + (found.length ? '' : ' bad') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>' +
+      '<input id="find" type="text" value="' + UI.esc(state.text) + '" placeholder="Napíš akord, napr. Gm6" aria-label="Napíš akord" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+      '<button type="button" class="x" data-do="clear" aria-label="Vymazať"' + (state.text ? '' : ' hidden') + '>×</button></div></div>' +
+      (found.length ? chordButtons(found) : '<p class="none">Taký akord nepoznám. Skús napríklad D7, Gm6 alebo Adim.</p>') + '</div>' +
+
+      '<div><section class="card grip" aria-label="Hmat akordu"><div class="head"><strong class="big" style="--z: ' + (len > 5 ? 0.5 : len > 4 ? 0.6 : len > 3 ? 0.8 : 1) + '">' + UI.esc(chord.token) + '</strong>' +
+      '<button type="button" class="btn" data-do="play">Prehrať</button></div>' +
+      '<p class="full"><span>' + UI.esc(chord.name) + '</span>' + (chord.sheet === chord.token ? '' : '<span>v notách ' + UI.esc(chord.sheet) + '</span>') + '</p>' +
+      '<div class="glide">' + Fingerboard.svg(state.inst, grips[at]) + '</div>' +
+      '<div class="legend">' + chord.notes.map(function (n) {
+        return '<span><i style="background: ' + Fingerboard.COLORS[n.role][0] + '"></i>' + n.name + ' <em>' + n.roleName + '</em></span>';
+      }).join('') + '</div></section>' +
+      (grips.length > 1 ? '<div class="others" role="group" aria-label="Všetky hmaty tohto akordu">' + grips.map(function (g, i) {
+        return '<button type="button" data-do="grip" data-v="' + i + '" aria-pressed="' + (i === at) + '">' + Fingerboard.svg(state.inst, g) + '</button>';
+      }).join('') + '</div>' : '') + '</div>');
   }
-  function renderChips() {
-    const host = $('chords');
-    host.innerHTML = '';
-    keyChords(Theory.getKey(state.key)).forEach(function (it) {
-      const b = el('button', 'chip-chord' + (it.main ? ' tsd' : ''));
-      b.type = 'button';
-      b.setAttribute('aria-pressed', it.token === state.token ? 'true' : 'false');
-      b.appendChild(el('span', 'cc-fn', it.label));
-      b.appendChild(document.createTextNode(it.token));
-      b.title = it.fnName;
-      b.addEventListener('click', function () { state.token = it.token; $('own').value = ''; update(); });
-      host.appendChild(b);
-    });
+
+  function set(change) { Object.assign(state, change); draw(); }
+  function play() {
+    const grips = gripsOf(Theory.parseChord(state.chord));
+    const g = grips[Math.min(state.grip, grips.length - 1)];
+    Sound.playGrip(g.map(function (n) { return n.midi; }), state.inst === 'kontrabas' ? 'bass' : 'kontra');
   }
-  $('own').addEventListener('input', function () {
-    const v = $('own').value.trim();
-    const ok = !v || !!Theory.parseChord(v);
-    $('own').classList.toggle('bad', !ok);
-    if (v && ok) { state.token = v; update(); }
+
+  UI.actions(app, {
+    inst: function (v) { Store.setPref('hmatyInst', v); set({ inst: v, grip: 0 }); },
+    chord: function (v) { set({ chord: v, grip: 0 }); },
+    grip: function (v) { set({ grip: +v }); play(); }, // nový hmat hneď aj počuť
+    clear: function () { set({ text: '' }); document.getElementById('find').focus(); },
+    play: play
   });
-
-  // ---- detail ----
-  function notesRow(chord) {
-    const row = el('div', 'hm-notes');
-    chord.notes.forEach(function (n) {
-      const p = el('span', 'hm-note');
-      const dot = el('span', 'dot');
-      dot.style.background = Fingerboard.ROLE_COLORS[n.role] || '#888';
-      p.appendChild(dot);
-      p.appendChild(el('b', null, n.name));
-      p.appendChild(el('span', 'muted', n.role.toLowerCase()));
-      row.appendChild(p);
-    });
-    return row;
-  }
-  function pcsOf(notes) { return notes.map(function (n) { return n.pc; }); }
-
-  function kontraCard(chord) {
-    const card = el('section', 'card hm-card kon');
-    const head = el('div', 'hm-card-head');
-    head.appendChild(el('h2', null, 'Kontra · dvojhmaty'));
-    const seg = el('div', 'seg');
-    seg.setAttribute('role', 'group');
-    seg.setAttribute('aria-label', 'Nástroj kontry');
-    [['viola', 'Viola'], ['husle', 'Husle']].forEach(function (o) {
-      const b = el('button', null, o[1]);
-      b.type = 'button';
-      b.setAttribute('aria-pressed', state.inst === o[0] ? 'true' : 'false');
-      b.addEventListener('click', function () { state.inst = o[0]; Store.setPref('inst', o[0]); update(); });
-      seg.appendChild(b);
-    });
-    head.appendChild(seg);
-    card.appendChild(head);
-    card.appendChild(el('p', 'hint', chord.has7
-      ? 'Pri septakorde kontra hrá terciu a septimu (tritón) — dva tóny na dvoch susedných strunách, prednostne na spodných dvoch.'
-      : 'Kontra hrá dva tóny akordu na dvoch susedných strunách, prednostne na spodných dvoch. Tercia nesmie chýbať — určuje dur alebo mol.'));
-
-    const rec = Kontra.computeLine([chord], state.inst)[0];
-    const recKey = rec ? rec.dvojhmat.map(function (n) { return n.stringIndex + ':' + n.semis; }).join('|') : '';
-    const list = el('div', 'dv-list');
-    Kontra.candidates(chord, state.inst).forEach(function (c) {
-      const notes = c.notes.slice().sort(function (a, b) { return a.stringIndex - b.stringIndex; });
-      const isRec = notes.map(function (n) { return n.stringIndex + ':' + n.semis; }).join('|') === recKey;
-      const item = el('div', 'dv-item' + (isRec ? ' rec' : ''));
-      const top = el('div', 'dv-top');
-      top.appendChild(el('b', null, notes.map(function (n) { return n.note; }).join(' – ')));
-      if (isRec) top.appendChild(el('span', 'pill amber', 'odporúčaný'));
-      item.appendChild(top);
-      item.appendChild(Fingerboard.render(state.inst, notes));
-      item.appendChild(el('div', 'dv-sub', notes.map(function (n) {
-        return n.stringName + ' struna: ' + (n.isOpen ? 'prázdna' : n.finger + '. prst') + ' (' + n.role.toLowerCase() + ')';
-      }).join(' · ')));
-      const pb = el('button', 'btn btn-soft btn-sm', 'Prehrať dvojhmat');
-      pb.type = 'button';
-      pb.addEventListener('click', function () { Sound.playChord(pcsOf(notes), { octave: 3, voice: 'kontra', duration: 1.2 }); });
-      item.appendChild(pb);
-      list.appendChild(item);
-    });
-    card.appendChild(list);
-
-    const all = el('details', 'hm-all');
-    all.appendChild(el('summary', null, 'Všetky tóny akordu v 1. polohe'));
-    all.appendChild(el('p', 'hint', 'Z týchto tónov si môžeš poskladať aj iný dvojhmat — vždy dve susedné struny.'));
-    all.appendChild(Fingerboard.render(state.inst, Instruments.placementsForChord(state.inst, chord.notes)));
-    card.appendChild(all);
-    return card;
-  }
-
-  function bassCard(chord) {
-    const card = el('section', 'card hm-card bas');
-    card.appendChild(el('div', 'hm-card-head')).appendChild(el('h2', null, 'Basa · kontrabas'));
-    const cands = Bass.candidates(chord);
-    const tone = cands[0];
-    if (!tone) { card.appendChild(el('p', 'hint', 'Basový tón sa v nízkych polohách nedá chytiť.')); return card; }
-    let why;
-    if (chord.has7) why = 'Pri septakorde bas hrá terciu (' + tone.note + ') — citlivý tón, ktorý vedie o poltón nahor do základného tónu nasledujúceho akordu.';
-    else if (chord.quality === 'dim') why = 'Pri zmenšenom akorde bas hrá zmenšenú kvintu (' + tone.note + ') — vedie o poltón nahor.';
-    else why = 'Bas hrá základný tón akordu (' + tone.note + ').';
-    const big = el('div', 'hm-bass-tone');
-    big.appendChild(el('span', 'bt', tone.note));
-    big.appendChild(el('span', 'muted', tone.role.toLowerCase()));
-    card.appendChild(big);
-    card.appendChild(el('p', 'hint', why + ' V nízkych polohách hráš prstami 1 – 2 – 4.'));
-
-    // Každé miesto, kde sa tón dá chytiť, raz — s prstom pre polohu najbližšie k domácej.
-    const byPlace = {};
-    cands.forEach(function (p) {
-      const k = p.stringIndex + ':' + p.semis;
-      const d = p.handLoc == null ? -1 : Math.abs(p.handLoc - 2);
-      if (!byPlace[k] || d < byPlace[k].d) byPlace[k] = { p: p, d: d };
-    });
-    const places = Object.keys(byPlace).map(function (k) { return byPlace[k].p; });
-    card.appendChild(Fingerboard.render('kontrabas', places));
-    card.appendChild(el('div', 'dv-sub', places.map(function (p) {
-      return p.stringName + ' struna: ' + (p.isOpen ? 'prázdna' : p.finger + '. prst (poloha ' + p.handLoc + ')');
-    }).join(' · ')));
-    const pb = el('button', 'btn btn-soft btn-sm', 'Prehrať basový tón');
-    pb.type = 'button';
-    pb.addEventListener('click', function () { Sound.playNote(tone.pc, { octave: 2, voice: 'bass', duration: 1.4 }); });
-    card.appendChild(pb);
-    return card;
-  }
-
-  function renderDetail() {
-    const host = $('detail');
-    host.innerHTML = '';
-    const chord = Theory.parseChord(state.token);
-    if (!chord) { host.appendChild(el('p', 'hint', 'Vyber akord.')); return; }
-
-    const head = el('div', 'hm-head');
-    const t = el('div');
-    t.appendChild(el('h2', 'hm-title', chord.token));
-    t.appendChild(el('p', 'hm-sub', fullName(chord)));
-    const fn = functionInKey(chord);
-    if (fn) t.appendChild(el('span', 'pill teal', fn));
-    head.appendChild(t);
-    const pb = el('button', 'btn btn-grad', 'Prehrať akord');
-    pb.type = 'button';
-    pb.addEventListener('click', function () { Sound.playChord(pcsOf(chord.notes), { octave: 3, voice: 'kontra', duration: 1.4 }); });
-    head.appendChild(pb);
-    host.appendChild(head);
-    host.appendChild(notesRow(chord));
-
-    const grid = el('div', 'hm-grid');
-    const k = kontraCard(chord), b = bassCard(chord);
-    if (state.role === 'basista') { grid.appendChild(b); grid.appendChild(k); }
-    else { grid.appendChild(k); grid.appendChild(b); }
-    host.appendChild(grid);
-  }
-
-  function update() {
-    renderChips();
-    renderDetail();
-    const q = new URLSearchParams({ chord: state.token, key: state.key });
-    history.replaceState(null, '', 'hmaty.html?' + q.toString());
-    document.title = state.token + ' — Hmaty — Harmonizácia';
-  }
-
-  fillKeys();
-  if (!state.token || !Theory.parseChord(state.token)) state.token = keyChords(Theory.getKey(state.key))[0].token;
-  else if (!keyChords(Theory.getKey(state.key)).some(function (it) { return it.token === state.token; })) $('own').value = state.token;
-  update();
+  app.addEventListener('change', function (e) {
+    if (e.target.id !== 'key') return;
+    Store.setPref('hmatyKey', e.target.value);
+    set({ key: e.target.value, chord: Theory.getKey(e.target.value).chords[0], text: '', grip: 0 });
+  });
+  app.addEventListener('input', function (e) {
+    if (e.target.id !== 'find') return;
+    const hit = Theory.parseChord(e.target.value);
+    set(hit ? { text: e.target.value, chord: hit.token, grip: 0 } : { text: e.target.value });
+  });
+  app.addEventListener('keydown', function (e) {
+    if (e.target.id !== 'find') return;
+    if (e.key === 'Escape') set({ text: '' });
+    if (e.key === 'Enter') {
+      const first = Theory.suggest(state.text)[0];
+      if (first) set({ chord: first, grip: 0 });
+    }
+  });
+  draw();
 })();

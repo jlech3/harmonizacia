@@ -1,52 +1,20 @@
-// hub.js — Hlavná stránka: živý náhľad hmatníka + mini zoznam piesní.
+// hub.js — Domov: nadpis, odkaz na piesne a ukážka hmatu, ktorá sa dá prepínať.
 (function () {
   'use strict';
 
-  function keyDisplay(id) {
-    const k = window.Theory && Theory.getKey ? Theory.getKey(id) : null;
-    return k ? k.display : (id || '').replace('-', ' ');
-  }
+  const CHORDS = ['a', 'd', 'E7'];
+  const app = document.getElementById('app');
+  let now = 'a';
 
-  // Živý náhľad: jeden kontra dvojhmat akordu a-mol na viole.
-  function renderHeroBoard() {
-    const host = document.getElementById('heroBoard');
-    if (!host || !window.Theory || !window.Kontra || !window.Fingerboard) return;
-    const chord = Theory.parseChord('a');
-    if (!chord) return;
-    const cands = Kontra.candidates(chord, 'viola');
-    if (!cands.length) return;
-    host.innerHTML = '';
-    host.appendChild(Fingerboard.render('viola', cands[0].notes));
+  function draw() {
+    const chord = Theory.parseChord(now);
+    const grip = Kontra.computeLine([chord], 'viola')[0].dvojhmat;
+    UI.draw(app,
+      '<div><h1>Nauč sa harmonizovať ľudovky.</h1><a class="btn" href="kniznica.html">Otvoriť piesne</a></div>' +
+      '<section class="card glide" aria-label="Ukážka hmatu"><div class="head"><strong class="big">' + now + '</strong>' +
+      UI.pills('chord', CHORDS.map(function (c) { return { id: c, label: c }; }), now, 'Akord') + '</div>' +
+      Fingerboard.svg('viola', grip) + '</section>');
   }
-
-  // Mini zoznam: posledné 3 piesne.
-  function renderSongs() {
-    const host = document.getElementById('heroSongs');
-    if (!host || !window.Store) return;
-    const songs = Store.list().slice(0, 3);
-    host.innerHTML = '';
-    if (!songs.length) {
-      const p = document.createElement('p');
-      p.className = 'tile-desc';
-      p.textContent = 'Zatiaľ žiadne piesne — vytvor prvú.';
-      host.appendChild(p);
-      return;
-    }
-    songs.forEach(function (s) {
-      const a = document.createElement('a');
-      a.href = 'piesen.html?id=' + encodeURIComponent(s.id);
-      const nm = document.createElement('span');
-      nm.className = 'nm';
-      nm.textContent = s.title || 'Bez názvu';
-      const meta = document.createElement('span');
-      meta.className = 'meta';
-      meta.textContent = keyDisplay(s.key) + ' · ' + (s.tempo || '–');
-      a.appendChild(nm);
-      a.appendChild(meta);
-      host.appendChild(a);
-    });
-  }
-
-  renderHeroBoard();
-  renderSongs();
+  UI.actions(app, { chord: function (v) { now = v; draw(); } });
+  draw();
 })();

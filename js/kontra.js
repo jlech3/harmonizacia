@@ -1,6 +1,6 @@
 // kontra.js — výber dvojhmatov kontry (viola) a plynulé vedenie kontra linky.
 // Kontra hrá dvojhmaty na dvoch susedných strunách. Tercia je povinná
-// (určuje dur/mol). Pri septakorde kontra hrá terciu + septimu (tritonus).
+// (určuje dur/mol). Pri akorde so štvrtým tónom (7, 6, maj7) hrá terciu + ten tón.
 (function (global) {
   'use strict';
 
@@ -15,7 +15,7 @@
 
   // Dvojice rolí pre dvojhmat. Tercia je vždy prítomná.
   const PAIRS_TRIAD = [['Tercia', 'Kvinta'], ['Základný tón', 'Tercia']];
-  const PAIRS_SEVENTH = [['Tercia', 'Septima']]; // tritonus dominanty
+  const PAIRS_SEVENTH = [['Tercia', 'Septima']]; // „Septima“ = štvrtý tón akordu, aj sexta
 
   const SHIFT_PENALTY = 4; // cena za zmenu páru strún (posun ruky)
 
@@ -30,6 +30,7 @@
       semis: placement.semis,
       finger: placement.finger,
       isOpen: placement.isOpen,
+      midi: placement.midi,
       note: note.name,
       pc: note.pc,
       role: note.role
@@ -89,7 +90,7 @@
   // (najprv spodné dve struny, inak susedné vyššie).
   function candidates(chord, instId) {
     instId = instId || DEFAULT_INST;
-    const rolePairs = chord.has7 ? PAIRS_SEVENTH : PAIRS_TRIAD;
+    const rolePairs = chord.seventh ? PAIRS_SEVENTH : PAIRS_TRIAD;
     let out = buildCandidates(chord, rolePairs, STRING_PAIRS, instId);
     if (!out.length) out = buildCandidates(chord, rolePairs, FALLBACK_PAIRS, instId);
     // Posledná záchrana: ak nič hrateľné, povoľ aj nehrateľné (nech sa niečo ukáže).
@@ -101,7 +102,7 @@
   // (C–G) aj o strunu vyššie (G–D). Keď nič hrateľné, to isté čo candidates().
   function allCandidates(chord, instId) {
     instId = instId || DEFAULT_INST;
-    const rolePairs = chord.has7 ? PAIRS_SEVENTH : PAIRS_TRIAD;
+    const rolePairs = chord.seventh ? PAIRS_SEVENTH : PAIRS_TRIAD;
     const out = buildCandidates(chord, rolePairs, STRING_PAIRS.concat([FALLBACK_PAIRS[0]]), instId);
     return out.length ? out : candidates(chord, instId);
   }

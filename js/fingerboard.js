@@ -1,145 +1,70 @@
-// fingerboard.js — vykreslenie hmatníka v SVG s vyznačenými tónmi akordu.
+// fingerboard.js — kreslenie hmatníka (SVG ako text) s vyznačenými prstami.
+// Farby čiar určuje app.css (svetlý / tmavý vzhľad), farby tónov sú vždy rovnaké.
 (function (global) {
   'use strict';
 
-  const NS = 'http://www.w3.org/2000/svg';
-
-  // Farby podľa role tónu v akorde (zhodné s legendou v UI).
-  const ROLE_COLORS = {
-    'Základný tón': '#b81d24', // červená niť
-    'Tercia': '#2f6d39',       // zelená niť
-    'Kvinta': '#2b4b7e',       // modrá niť
-    'Zmenšená kvinta': '#2b4b7e',
-    'Septima': '#d49a1f',      // zlatá niť
-    'Stupeň': '#b81d24'
+  // Farby podľa roly tónu v akorde: [výplň, písmo].
+  const COLORS = {
+    'Základný tón': ['#B81D24', '#FFFFFF'],
+    'Tercia': ['#2F6D39', '#FFFFFF'],
+    'Kvinta': ['#2B4B7E', '#FFFFFF'],
+    'Septima': ['#D49A1F', '#121212']
   };
+  const X0 = 40, STEP = 60, Y0 = 164, ROW = 46; // nula hmatníka, poltón, spodná struna, rozostup strún
+  const MAJOR = [2, 4, 5, 7]; // durový hmat: 1.–4. prst (husle, viola)
 
-  function el(tag, attrs) {
-    const e = document.createElementNS(NS, tag);
-    for (const k in attrs) e.setAttribute(k, attrs[k]);
-    return e;
+  function finger(n, i) {
+    const c = COLORS[n.role] || COLORS['Základný tón'];
+    const fill = n.isOpen ? '#FFFFFF' : c[0], edge = n.isOpen ? c[0] : '#FFFFFF', ink = n.isOpen ? c[0] : c[1];
+    return '<g class="dot" data-key="d' + i + '" style="transform: translate(' + (X0 + n.semis * STEP) + 'px, ' + (Y0 - n.stringIndex * ROW) + 'px)">' +
+      '<circle r="25" stroke-width="3" style="fill: ' + fill + '; stroke: ' + edge + '"></circle>' +
+      '<text y="8" text-anchor="middle" font-size="22" style="fill: ' + ink + '">' + n.note + '</text>' +
+      '<circle class="badge" cx="22" cy="-22" r="14" fill="#2B2B33" stroke="#FFFFFF" stroke-width="2"></circle>' +
+      '<text class="badge-t" x="22" y="-16" text-anchor="middle" font-size="17" fill="#FFFFFF">' + n.finger + '</text></g>';
   }
 
-  // Vytvorí <svg> hmatníka pre nástroj a zoznam hmatov (placements).
-  // opts.onPick(stringIndex, semis) — hmatník je klikací (tréning): každé miesto
-  // struna × poltón 0–7 je tlačidlo; opts.mark = { 'si:semis': 'ok' | 'bad' } zafarbí krúžok.
-  function render(instrumentId, placements, opts) {
-    opts = opts || {};
-    const inst = global.Instruments.INSTRUMENTS[instrumentId];
-    const strings = inst.strings;
-    const n = strings.length;
-    const maxS = global.Instruments.MAX_SEMITONE;
+  // Naznačený prst ďalšieho akordu: čiarkovaný krúžok bez čísla prsta.
+  function ghost(n) {
+    const c = (COLORS[n.role] || COLORS['Základný tón'])[0];
+    return '<g class="ghost" transform="translate(' + (X0 + n.semis * STEP) + ' ' + (Y0 - n.stringIndex * ROW) + ')">' +
+      '<circle r="25" style="stroke: ' + c + '"></circle><text y="8" text-anchor="middle" font-size="22">' + n.note + '</text></g>';
+  }
 
-    const padL = 60, padR = 28, padT = 26, padB = 28;
-    const colW = 48, rowH = 50;
-    const w = padL + maxS * colW + padR;
-    const h = padT + (n - 1) * rowH + padB;
+  function describe(notes) {
+    return notes.map(function (n) {
+      return n.note + ' na strune ' + n.stringName + (n.isOpen ? ', prázdna struna' : ', ' + n.finger + '. prst');
+    }).join('; ');
+  }
 
-    const svg = el('svg', { viewBox: '0 0 ' + w + ' ' + h, class: 'fb' });
-    svg.setAttribute('width', '100%');
-    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-
-    // index 0 = najhrubšia struna -> dole; najvyššia struna -> hore
-    const sy = function (i) { return padT + (n - 1 - i) * rowH; };
-    const sx = function (s) { return padL + s * colW; };
-    const top = padT - 8, bot = padT + (n - 1) * rowH + 8;
-
-    // Poltónové vodiace čiary. Pri husliach a viole zvýrazníme stĺpce základného
-    // durového hmatu: 1.–4. prst = 2, 4, 5, 7 poltónov od prázdnej struny
-    // (2. a 3. prst sú pri sebe — poltón medzi nimi).
-    const majorFrame = (instrumentId === 'husle' || instrumentId === 'viola');
-    const MAJOR_FRAME_SEMIS = [2, 4, 5, 7];
-    for (let s = 1; s <= maxS; s++) {
-      const cls = (majorFrame && MAJOR_FRAME_SEMIS.indexOf(s) !== -1)
-        ? 'fb-grid fb-grid-major' : 'fb-grid';
-      svg.appendChild(el('line', { x1: sx(s), y1: top, x2: sx(s), y2: bot, class: cls }));
+  // notes = hmaty z Kontra / Bass. Prvá je vždy tercia, aby pri zmene hmatu prst plynulo
+  // prešiel na nové miesto toho istého tónu.
+  // next = { notes, key }: pri hraní piesne naznačí hmat ďalšieho akordu; vtedy každý prst
+  // ostáva na svojej strune a len sa po nej posunie (key = nová hodnota pri každej zmene).
+  function svg(instId, notes, next) {
+    const strings = global.Instruments.INSTRUMENTS[instId].strings;
+    const major = instId !== 'kontrabas';
+    let h = '<line class="nut" x1="40" y1="26" x2="40" y2="164"></line>';
+    for (let s = 1; s <= 7; s++) {
+      const x = X0 + s * STEP, on = major && MAJOR.indexOf(s) !== -1;
+      h += '<line class="' + (on ? 'fret major' : 'fret') + '" x1="' + x + '" y1="' + (on ? 16 : 26) + '" x2="' + x + '" y2="' + (on ? 174 : 164) + '"></line>';
     }
-
-    // Struny + popisky prázdnych strún.
-    strings.forEach(function (str, i) {
-      const y = sy(i);
-      svg.appendChild(el('line', { x1: padL, y1: y, x2: sx(maxS), y2: y, class: 'fb-string' }));
-      const lbl = el('text', { x: padL - 26, y: y + 4, class: 'fb-strlabel' });
-      lbl.textContent = str.name;
-      svg.appendChild(lbl);
+    strings.forEach(function (st, i) {
+      const y = Y0 - i * ROW;
+      h += '<line class="string" x1="40" y1="' + y + '" x2="474" y2="' + y + '" stroke-width="' + (3.9 - i * 0.8).toFixed(1) + '"></line>' +
+        '<text class="open" x="-17" y="' + (y + 7) + '" font-size="19">' + st.name + '</text>';
     });
-
-    // Pražcová čiara (nut) vľavo.
-    svg.appendChild(el('line', { x1: padL, y1: top, x2: padL, y2: bot, class: 'fb-nut' }));
-
-    // Klikacie miesta (pod hmatmi, aby klik na krúžok tiež fungoval).
-    if (opts.onPick) {
-      svg.classList.add('fb-pick');
-      strings.forEach(function (str, i) {
-        for (let s = 0; s <= maxS; s++) {
-          const hit = el('rect', { x: sx(s) - colW / 2, y: sy(i) - rowH / 2, width: colW, height: rowH, class: 'fb-hit' });
-          hit.setAttribute('role', 'button');
-          hit.setAttribute('aria-label', 'Struna ' + str.name + ', ' + (s === 0 ? 'prázdna' : s + '. poltón'));
-          hit.addEventListener('click', function () { opts.onPick(i, s); });
-          svg.appendChild(hit);
-        }
+    const sorted = notes.slice().sort(function (a, b) {
+      return next ? a.stringIndex - b.stringIndex : (b.role === 'Tercia') - (a.role === 'Tercia');
+    });
+    if (next) {
+      // kde prst ostáva na mieste, krúžok netreba
+      const move = next.notes.filter(function (n) {
+        return !notes.some(function (x) { return x.stringIndex === n.stringIndex && x.semis === n.semis; });
       });
+      h += '<g data-key="next' + next.key + '">' + move.map(ghost).join('') + '</g>';
     }
-
-    // Hmaty.
-    placements.forEach(function (p) {
-      const y = sy(p.stringIndex);
-      const x = sx(p.semis);
-      const color = ROLE_COLORS[p.role] || '#666';
-      const g = el('g', {});
-
-      // Spoločný (držaný) tón v kontra linke — tyrkysový prerušovaný krúžok.
-      if (p.held) {
-        g.appendChild(el('circle', {
-          cx: x, cy: y, r: 24, fill: 'none', stroke: '#1b9e9e',
-          'stroke-width': 2.5, 'stroke-dasharray': '2 3'
-        }));
-      }
-
-      // Septima (do harmónie ju prináša kontra) — zvýraznená dvojitým krúžkom.
-      if (p.role === 'Septima') {
-        g.appendChild(el('circle', {
-          cx: x, cy: y, r: 20, fill: 'none', stroke: color, 'stroke-width': 2.5
-        }));
-      }
-
-      const mark = opts.mark && opts.mark[p.stringIndex + ':' + p.semis];
-      if (mark) {
-        g.appendChild(el('circle', { cx: x, cy: y, r: 21, fill: 'none', stroke: mark === 'ok' ? '#34D3C0' : '#FF6B61', 'stroke-width': 3 }));
-      }
-      if (opts.onPick) g.setAttribute('pointer-events', 'none');
-      const c = el('circle', { cx: x, cy: y, r: 15 });
-      if (p.isOpen) {
-        c.setAttribute('fill', '#fff');
-        c.setAttribute('stroke', color);
-        c.setAttribute('stroke-width', 3);
-      } else {
-        c.setAttribute('fill', color);
-        c.setAttribute('stroke', '#fff');
-        c.setAttribute('stroke-width', 2);
-      }
-      g.appendChild(c);
-
-      const nm = el('text', { x: x, y: y + 4, class: 'fb-note' });
-      nm.textContent = p.note;
-      nm.setAttribute('fill', p.isOpen ? color : '#fff');
-      g.appendChild(nm);
-
-      // Odznak s číslom prsta (0 = prázdna struna).
-      const bx = x + 14, by = y - 14;
-      g.appendChild(el('circle', { cx: bx, cy: by, r: 9, fill: '#2b2b33', stroke: '#fff', 'stroke-width': 1.5 }));
-      const bt = el('text', { x: bx, y: by + 3, class: 'fb-finger' });
-      bt.textContent = p.finger;
-      g.appendChild(bt);
-
-      svg.appendChild(g);
-    });
-
-    return svg;
+    return '<svg class="board" viewBox="-18 -13 518 200" role="img" aria-label="' + describe(sorted) + '">' + h + sorted.map(finger).join('') + '</svg>';
   }
 
-  global.Fingerboard = {
-    ROLE_COLORS: ROLE_COLORS,
-    render: render
-  };
+  global.Fingerboard = { COLORS: COLORS, svg: svg };
 })(window);
