@@ -293,12 +293,21 @@
       bars: ('g A0|g6 H0|c Cis0|D Dis0|E0 D7|g g|' +
              'g A0|g6 H0|c D7|g g|D7 D7|g g7|c c7|c6 Fis0|g A0|g6 H0|c Cis0|D Dis0|E0 D7|g g')
         .split('|').map(function (t) { return { chords: t.split(' ') }; }),
-      reps: [{ a: 0, b: 5, v: null }, { a: 6, b: 19, v: null }] }
+      reps: [{ a: 0, b: 5, v: null }, { a: 6, b: 19, v: null }] },
+    // Prepis z nôt od používateľa: všetko raz, potom sa opakuje od 13. taktu do konca.
+    { title: 'Jaj Anička, aká si parádna', key: 'g-mol', tempo: 100, timeSig: '2/4',
+      style: '', region: '', difficulty: '', videoUrl: '',
+      bars: ('g Dis0|E0 Fis0|c c6|D D7|g D7|g g|' +
+             'g Cis0|d D7|d6 C7|F F7|B F7|B D7|' +
+             'g Cis0|d D7|d6 C7|F F7|B F7|B D7|g Dis0|E0 Fis0|c c6|D D7|g D7|g g')
+        .split('|').map(function (t) { return { chords: t.split(' ') }; }),
+      reps: [{ a: 12, b: 23, v: null }],
+      grips: { kontrabas: { '5': { chord: 'c6', grip: '3' }, '41': { chord: 'c6', grip: '3' } } } } // basa Es ako v notách
   ];
   // Piesne pridané neskôr: doplnia sa raz aj tam, kde už aplikácia bežala. Keď ich
   // používateľ zmaže, už sa nevrátia.
   const ADDED = 'harmonizacia.added.v1';
-  const LATER = ['Sebechlebskí úradníci'];
+  const LATER = ['Sebechlebskí úradníci', 'Jaj Anička, aká si parádna'];
   function addLater() {
     try {
       const done = JSON.parse(localStorage.getItem(ADDED) || '[]');
