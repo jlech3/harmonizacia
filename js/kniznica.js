@@ -14,7 +14,7 @@
     const all = Store.list();
     const q = plain(state.text);
     const shown = all.filter(function (s) {
-      return plain([titleOf(s), Theory.getKey(s.key).display, s.region, s.style].join(' ')).indexOf(q) !== -1;
+      return plain([titleOf(s), Theory.getKey(Lines.keyOf(s)).display, s.region, s.style].join(' ')).indexOf(q) !== -1;
     });
     UI.draw(app,
       '<div class="list-head"><h1>Piesne</h1><div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>' +
@@ -22,7 +22,7 @@
       '<button type="button" class="x" data-do="clear" aria-label="Vymazať hľadanie"' + (state.text ? '' : ' hidden') + '>×</button></div>' +
       '<a class="btn" href="editor.html">Nová pieseň</a></div>' +
       (shown.length ? '<section class="songs" aria-label="Zoznam piesní">' + shown.map(function (s) {
-        return '<div class="song-card" data-key="' + UI.esc(s.id) + '"><a href="piesen.html?id=' + encodeURIComponent(s.id) + '"><strong>' + UI.esc(titleOf(s)) + '</strong><span>' + Theory.getKey(s.key).display + '</span></a>' +
+        return '<div class="song-card" data-key="' + UI.esc(s.id) + '"><a href="piesen.html?id=' + encodeURIComponent(s.id) + '"><strong>' + UI.esc(titleOf(s)) + '</strong><span>' + Theory.getKey(Lines.keyOf(s)).display + '</span></a>' +
           '<button type="button" class="x" data-do="remove" data-v="' + UI.esc(s.id) + '" title="Zmazať pieseň" aria-label="Zmazať pieseň ' + UI.esc(titleOf(s)) + '">×</button></div>';
       }).join('') + '</section>' : '<p class="songs-none">' + (all.length ? 'Takú pieseň tu nemáš.' : 'Zatiaľ tu nemáš žiadnu pieseň.') + '</p>') +
       (state.gone ? '<div class="undo" role="status"><span>Zmazané: ' + UI.esc(titleOf(state.gone)) + '</span><button type="button" data-do="undo">Vrátiť</button></div>' : ''));

@@ -252,7 +252,8 @@
       '<button type="button" class="text-btn" data-do="back" title="Ctrl + Z"' + (undo.length ? '' : ' disabled') + '>O krok späť</button></div>' +
       '<div class="row"><select class="select" id="key" aria-label="Tónina">' + UI.keyOptions(song.key) + '</select>' +
       '<select class="select" id="meter" aria-label="Takt">' + meters.map(function (m) { return '<option' + (m === E.timeSig ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select>' +
-      '<div class="tempo" role="group" aria-label="Tempo"><button type="button" data-do="tempo" data-v="-5" aria-label="Pomalšie">−</button><span>Tempo ' + song.tempo + '</span><button type="button" data-do="tempo" data-v="5" aria-label="Rýchlejšie">+</button></div></div></div>' +
+      '<div class="tempo" role="group" aria-label="Tempo"><button type="button" data-do="tempo" data-v="-5" aria-label="Pomalšie">−</button><span>Tempo ' + song.tempo + '</span><button type="button" data-do="tempo" data-v="5" aria-label="Rýchlejšie">+</button></div></div>' +
+      (Lines.keyOf(song) === song.key ? '' : '<p class="orig-note">Tu je pieseň v pôvodnej tónine. Hrá sa v ' + Theory.getKey(Lines.keyOf(song)).display + '.</p>') + '</div>' +
 
       '<section class="bars" aria-label="Takty piesne" style="--cols: ' + (n === 2 ? 4 : n === 3 ? 3 : 2) + '; --cols-s: ' + (n === 2 ? 4 : 2) + '">' + E.bars.map(barHtml).join('') +
       '<button type="button" class="add-bar" data-key="add" data-do="add">+ takt</button>' +
@@ -309,7 +310,7 @@
     draw();
   });
   app.addEventListener('change', function (e) {
-    if (e.target.id === 'key') { song.key = e.target.value; view.other = false; changed(); draw(); }
+    if (e.target.id === 'key') { song.key = e.target.value; delete song.playKey; view.other = false; changed(); draw(); }
     if (e.target.id === 'meter') {
       const m = e.target.value;
       change(function () {

@@ -36,7 +36,7 @@ Každá vec je len na jednom mieste (nič neduplikovať).
 |---|---|
 | `index.html` + `js/hub.js` | Domov: nadpis, odkaz na piesne, ukážka hmatu (a, d, E7) |
 | `kniznica.html` + `js/kniznica.js` | **Piesne**: karty, hľadanie bez diakritiky, mazanie hneď s tlačidlom „Vrátiť" (10 s) |
-| `piesen.html` + `js/piesen.js` | **Pieseň**: jeden hmatník; karta stojí, prsty sa posunú po svojej strune a názov sa prelne, ďalší hmat je naznačený čiarkovane (posúvanie celých rámikov ťahalo oči, zrušené). Klik na hmat = iný hmat (uloží sa sám), klik na akord = skok, medzerník = prehrať/zastaviť. **Slučka** (tlačidlo so šípkami): klik na prvý a posledný takt → idú dookola bez značiek opakovania, klik mimo = nová slučka, pamätá si ju pieseň. Viola/Husle/Basa, tempo ±5, Duvaj/Dupľa/Čardáš/Estam |
+| `piesen.html` + `js/piesen.js` | **Pieseň**: jeden hmatník; karta stojí, prsty sa posunú po svojej strune a názov sa prelne, ďalší hmat je naznačený čiarkovane (posúvanie celých rámikov ťahalo oči, zrušené). Klik na hmat = iný hmat (uloží sa sám), klik na akord = skok, medzerník = prehrať/zastaviť. **Slučka** (tlačidlo so šípkami): klik na prvý a posledný takt → idú dookola bez značiek opakovania, klik mimo = nová slučka, pamätá si ju pieseň. Viola/Husle/Basa, tempo ±5, **tónina** (výber pri názve, „Späť na…“), Duvaj/Dupľa/Čardáš/Estam |
 | `editor.html` + `js/editor.js` | **Upraviť**: políčka po dobách (píše sa priamo alebo z palety), ťahanie cez takty → Opakovať / Iný koniec / Zmazať, Ctrl+Z, spodky a dĺžka tónu estamu; ukladá sa samo |
 | `hmaty.html` + `js/hmaty.js` | **Hmaty**: akord tóniny alebo napísaný → zloženie, všetky hmaty, zvuk. URL `hmaty.html?chord=E7&key=a-mol` |
 | `js/theme.js` | svetlý/tmavý vzhľad (`harmonizacia.theme.v1`), načítava sa v `<head>`; kým si nevyberie, platí nastavenie systému |
@@ -59,7 +59,9 @@ Moduly sú IIFE a vystavujú globály (`Theory`, `Instruments`, `Fingerboard`, `
 
 ## Dátový model piesne
 ```js
-{ id, title, key: 'a-mol', tempo: 100, timeSig: '2/4',
+{ id, title, key: 'a-mol',
+  playKey: 'g-mol',                                // voliteľné: tónina, v ktorej sa hrá; bars a key ostávajú pôvodné
+  tempo: 100, timeSig: '2/4',
   accomp: 'duvaj8'|'dupla'|'duvaj4'|'estam'|'valcik'|'stvrte'|'osminy',   // duvaj8 = Duvaj, duvaj4 = Čardáš
   artic: 'auto'|'staccato'|'tenuto'|'tempo',       // len estam a valčík; auto = krátko
   styles: { estam: { artic } },                    // čo si pieseň pamätá pre každý štýl
@@ -71,6 +73,9 @@ Moduly sú IIFE a vystavujú globály (`Theory`, `Instruments`, `Fingerboard`, `
   style, region, difficulty, videoUrl, createdAt, updatedAt }  // style…videoUrl sa už neukazujú, ale zachovávajú
 ```
 - **Jedno políčko = jedna doba.** Počet políčok v takte: 2/4→2, 3/4→3, 4/4→4, 6/8→2.
+- **Transpozícia:** `Lines.inKey(song)` vráti pieseň preladenú do `playKey` (`Theory.transpose`); zápis sa nemení a Upraviť
+  pracuje vždy v pôvodnej tónine. Hmaty vybrané v inej tónine sú v `grips` pod `viola@g-mol`; vybrané basové tóny
+  z pôvodnej sa posunú, hmaty kontry vyberie aplikácia nanovo.
 - Prázdne políčko (`''`) = pokračuje predchádzajúci akord (akord v 1. políčku platí pre celý takt).
 - `Store.writtenChords(song)` = akord pre každé zapísané políčko (null pred prvým akordom); 2. koniec nadväzuje na takt pred 1. koncom.
 - `grips[nástroj][doba]`: kľúč je prvá doba úseku, kým znie ten istý akord; `grip` = „struna:poltón|struna:poltón"

@@ -15,7 +15,7 @@
 
   const INST = [{ id: 'viola', label: 'Viola' }, { id: 'husle', label: 'Husle' }, { id: 'kontrabas', label: 'Basa' }];
   const per = Store.slotsFor(song.timeSig);
-  const steps = Lines.steps(song);
+  let steps = Lines.steps(Lines.inKey(song)); // v tónine, v ktorej sa práve hrá
   const first = steps.findIndex(function (x) { return x.chord; });
   const pref = Store.prefs();
   const state = {
@@ -37,7 +37,10 @@
   }
   function saveLoop() { song.loop = loop; Store.save(song); }
   function isBass() { return state.inst === 'kontrabas'; }
-  function computeLine(skipKey) { return isBass() ? Lines.bass(song, steps, skipKey) : Lines.kontra(song, steps, state.inst, skipKey); }
+  function computeLine(skipKey) {
+    const s = Lines.inKey(song);
+    return isBass() ? Lines.bass(s, steps, skipKey) : Lines.kontra(s, steps, state.inst, skipKey);
+  }
 
   // Na tichej dobe (pred prvým akordom) ukáž akord, ktorý príde.
   function shown(i) {
@@ -74,11 +77,15 @@
     const next = list[(list.indexOf(keyOf(line[i])) + 1) % list.length];
     const auto = keyOf(computeLine(step.key)[i]); // čo by vybrala aplikácia sama
     song.grips = Object.assign({}, song.grips);
-    const mine = song.grips[state.inst] = Object.assign({}, song.grips[state.inst]);
-    if (next === auto) delete mine[step.key];
-    else mine[step.key] = { chord: step.token, grip: next };
-    Store.save(song);
+    const slot = Lines.gripSlot(song, state.inst);
+    const mine = song.grips[slot] = Object.assign({}, song.grips[slot]);
+    delete mine[step.key];
     line = computeLine();
+    if (next !== auto || keyOf(line[i]) !== next) { // v inej tónine môže platiť aj tón z pôvodnej
+      mine[step.key] = { chord: step.token, grip: next };
+      line = computeLine();
+    }
+    Store.save(song);
     state.picked = true;
     draw();
     if (state.playing) play(); // nový hmat hneď počuť
@@ -109,17 +116,21 @@
 
   // Takt = úseky, kým znie ten istý akord. Všetky akordy sú rovnako veľké; keď sú názvy
   // dlhé (Cis0, Fismaj7), dá sa do riadka menej taktov.
-  const written = song.bars.map(function (b, t) {
-    const segs = [];
-    steps.filter(function (x) { return x.bar === t; }).slice(0, per).forEach(function (x) {
-      const last = segs[segs.length - 1];
-      if (last && last.token === x.token) last.to = x.beat;
-      else segs.push({ from: x.beat, to: x.beat, token: x.token || '' });
+  let written, longest, barsStyle;
+  function layout() {
+    written = song.bars.map(function (b, t) {
+      const segs = [];
+      steps.filter(function (x) { return x.bar === t; }).slice(0, per).forEach(function (x) {
+        const last = segs[segs.length - 1];
+        if (last && last.token === x.token) last.to = x.beat;
+        else segs.push({ from: x.beat, to: x.beat, token: x.token || '' });
+      });
+      return segs;
     });
-    return segs;
-  });
-  const longest = Math.max.apply(null, written.map(function (s) { return s.length * 1.2 + s.reduce(function (n, x) { return n + x.token.length; }, 0); }));
-  const barsStyle = '--cols: ' + (longest > 18 ? 2 : longest > 14 ? 3 : longest > 6.5 ? 4 : 8) + '; --cols-s: ' + (longest > 18 ? 1 : longest > 12 ? 2 : longest > 9.5 ? 3 : 4) + '; --seg-s: ' + (longest > 7 ? 17 : 20) + 'px';
+    longest = Math.max.apply(null, written.map(function (s) { return s.length * 1.2 + s.reduce(function (n, x) { return n + x.token.length; }, 0); }));
+    barsStyle = '--cols: ' + (longest > 18 ? 2 : longest > 14 ? 3 : longest > 6.5 ? 4 : 8) + '; --cols-s: ' + (longest > 18 ? 1 : longest > 12 ? 2 : longest > 9.5 ? 3 : 4) + '; --seg-s: ' + (longest > 7 ? 17 : 20) + 'px';
+  }
+  layout();
 
   const LOOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>';
   function loopOn() { return !!(pick || ring); }
@@ -145,11 +156,30 @@
     }).join('') + '</section>';
   }
 
+  // Tónina pri názve sa dá prepnúť; pieseň ostáva zapísaná v pôvodnej.
+  function keyHtml() {
+    const now = Lines.keyOf(song);
+    return '<select class="key-pick" id="key" aria-label="Tónina" title="Zmeniť tóninu">' + Theory.keysLike(song.key).map(function (k) {
+      return '<option value="' + k.id + '"' + (k.id === now ? ' selected' : '') + '>' + k.display + '</option>';
+    }).join('') + '</select>' +
+      (now === song.key ? '' : '<button type="button" class="text-btn" data-key="orig" data-do="original">Späť na ' + Theory.getKey(song.key).display + '</button>');
+  }
+  function setKey(id) {
+    if (id === song.key) delete song.playKey; else song.playKey = id;
+    Store.save(song);
+    steps = Lines.steps(Lines.inKey(song));
+    layout();
+    line = first >= 0 ? computeLine() : [];
+    state.prev = null; state.change++; state.picked = false;
+    draw();
+    if (state.playing) play();
+  }
+
   function draw() {
     const styles = Store.stylesFor(song);
     const edit = 'editor.html?id=' + encodeURIComponent(song.id);
     UI.draw(app,
-      '<div class="head"><div class="title"><h1>' + UI.esc(song.title || 'Bez názvu') + '</h1><span>' + Theory.getKey(song.key).display + '</span><a href="' + edit + '">Upraviť</a></div>' +
+      '<div class="head"><div class="title"><h1>' + UI.esc(song.title || 'Bez názvu') + '</h1>' + keyHtml() + '<a href="' + edit + '">Upraviť</a></div>' +
       (first < 0 ? '' : '<div class="row"><button type="button" class="btn" data-do="play" title="Medzerník">' + (state.playing ? 'Zastaviť' : 'Prehrať') + '</button>' +
       '<button type="button" class="loop" data-do="loop" aria-pressed="' + loopOn() + '" aria-label="Slučka" title="Hrať časť dookola">' + LOOP + '</button>' +
       UI.pills('inst', INST, state.inst, 'Čo hráš') +
@@ -168,11 +198,18 @@
     keepInView();
   }
 
-  // Hrajúci takt drží na obrazovke (na mobile pod prilepeným hmatom).
+  // Hrajúci takt drží na obrazovke (na mobile pod prilepeným hmatom). Keď človek pri hraní
+  // posunie stránku sám, už ju neťahá; znova sleduje po Prehrať alebo po kliknutí na takt.
   const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let lastBar = -1;
+  let lastBar = -1, follow = true, touchY = 0;
+  function letGo() { if (state.playing) follow = false; }
+  window.addEventListener('wheel', function (e) { if (!e.ctrlKey && e.deltaY) letGo(); }, { passive: true });
+  window.addEventListener('touchstart', function (e) { touchY = e.touches[0].clientY; }, { passive: true });
+  window.addEventListener('touchmove', function (e) { if (Math.abs(e.touches[0].clientY - touchY) > 8) letGo(); }, { passive: true });
+  window.addEventListener('mousedown', function (e) { if (e.clientX >= document.documentElement.clientWidth) letGo(); }); // posuvník
+  window.addEventListener('keydown', function (e) { if (/^(Arrow(Up|Down)|Page(Up|Down)|Home|End)$/.test(e.key)) letGo(); });
   function keepInView() {
-    if (!state.playing || steps[state.at].bar === lastBar) return;
+    if (!state.playing || !follow || steps[state.at].bar === lastBar) return;
     lastBar = steps[state.at].bar;
     const el = app.querySelector('[data-bar="' + lastBar + '"]');
     const col = app.querySelector('.stage-col').getBoundingClientRect();
@@ -192,7 +229,7 @@
     }
     state.playing = true;
     lastBar = -1;
-    Lines.play(song, steps, state.at, {
+    Lines.play(Lines.inKey(song), steps, state.at, {
       inst: isBass() ? (pref.inst === 'husle' ? 'husle' : 'viola') : state.inst,
       mode: isBass() ? 'bass' : 'band',
       ring: ring,
@@ -206,6 +243,7 @@
   function toggle() {
     if (first < 0) return;
     if (state.playing) { stop(); return; }
+    follow = true;
     // po dohraní začni odznova, inak pokračuj od vybraného miesta
     if (!ring && nextChange(state.at) < 0 && steps[state.at].bar === steps[steps.length - 1].bar) go(Math.max(first, 0));
     play();
@@ -225,6 +263,7 @@
     pick = null;
     setRing();
     saveLoop();
+    follow = true;
     go(ring[0]);
     play();
   }
@@ -245,7 +284,13 @@
     if (r.top < top || r.top > window.innerHeight * 0.75) window.scrollBy({ top: r.top - top, behavior: calm ? 'auto' : 'smooth' });
   }
 
+  app.addEventListener('change', function (e) {
+    if (e.target.id !== 'key') return;
+    e.target.blur();
+    setKey(e.target.value);
+  });
   UI.actions(app, {
+    original: function () { setKey(song.key); },
     loop: toggleLoop,
     reloop: function () { startPick(null); },
     play: toggle,
@@ -254,6 +299,7 @@
       const p = v.split('.');
       if (pick) { pickBar(+p[0]); return; }
       if (ring && (+p[0] < loop.a || +p[0] > loop.b)) { startPick(+p[0]); return; } // klik mimo = nová slučka
+      follow = true;
       go(steps.findIndex(function (x) { return x.bar === +p[0] && x.beat === +p[1]; }));
       if (state.playing) play();
     },

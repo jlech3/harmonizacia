@@ -140,12 +140,38 @@
     ['g-mol', 'g mol', 'g c D7 A0 B Es F'], ['h-mol', 'h mol', 'h e Fis7 Cis0 D G A'],
     ['fis-mol', 'fis mol', 'fis h Cis7 Gis0 A D E'], ['c-mol', 'c mol', 'c f G7 D0 Es As B']
   ].map(function (k) { return { id: k[0], display: k[1], chords: k[2].split(' ') }; });
+  // Tóniny navyše len na preladenie piesne, aby sa dalo ísť do všetkých dvanástich.
+  const FAR = ['Des-dur', 'Es-dur', 'Fis-dur', 'As-dur', 'H-dur', 'cis-mol', 'es-mol', 'f-mol', 'gis-mol', 'b-mol']
+    .map(function (id) { return { id: id, display: id.replace('-', ' '), chords: [] }; });
   function getKey(id) {
-    return KEYS.find(function (k) { return k.id === id; }) || KEYS[0];
+    return KEYS.concat(FAR).find(function (k) { return k.id === id; }) || KEYS[0];
+  }
+
+  // ---- preladenie do inej tóniny ----
+  function tonic(id) {
+    const r = readRoot(id.split('-')[0]);
+    return { letter: r.letter, pc: mod(LETTER_PC[r.letter] + r.alt) };
+  }
+  // Tóniny, do ktorých sa dá pieseň preladiť: všetky durové alebo všetky molové, od C hore.
+  function keysLike(id) {
+    const mode = id.split('-')[1];
+    return KEYS.concat(FAR).filter(function (k) { return k.id.split('-')[1] === mode; })
+      .sort(function (a, b) { return tonic(a.id).pc - tonic(b.id).pc; });
+  }
+  function shift(from, to) { return mod(tonic(to).pc - tonic(from).pc); }
+  // Akord preladený z tóniny do tóniny. Názov ide podľa písmen (z D do Es: Fis7 → G7),
+  // len Ces, Fes, Eis a His píše jednoducho H, E, F, C.
+  function transpose(token, from, to) {
+    const c = parseChord(token);
+    if (!c) return token;
+    const a = tonic(from), b = tonic(to), pc = mod(c.root.pc + b.pc - a.pc);
+    let name = noteName((readRoot(c.token).letter + b.letter - a.letter + 7) % 7, pc);
+    if (/^(Ces|Fes|Eis|His)$/.test(name)) name = ROOTS[pc];
+    return build(readRoot(name), c.kind).token;
   }
 
   global.Theory = {
     ROOTS: ROOTS, KINDS: KINDS, KEYS: KEYS,
-    getKey: getKey, parseChord: parseChord, clean: clean, tokenFor: tokenFor, suggest: suggest
+    getKey: getKey, keysLike: keysLike, shift: shift, transpose: transpose, parseChord: parseChord, clean: clean, tokenFor: tokenFor, suggest: suggest
   };
 })(window);

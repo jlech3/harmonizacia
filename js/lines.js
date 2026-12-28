@@ -3,6 +3,33 @@
 (function (global) {
   'use strict';
 
+  // Tónina, v ktorej sa pieseň hrá. Zapísaná ostáva v pôvodnej (song.key), song.playKey je len preladenie.
+  function keyOf(song) {
+    const k = song.playKey;
+    return k && Theory.keysLike(song.key).some(function (x) { return x.id === k; }) ? k : song.key;
+  }
+  // Pod akým menom sú v song.grips hmaty vybrané pre tóninu, v ktorej sa hrá ('viola', 'viola@G-dur').
+  function gripSlot(song, inst) { const k = keyOf(song); return k === song.key ? inst : inst + '@' + k; }
+
+  // Pieseň tak, ako znie: v inej tónine dostane preladené akordy a hmaty vybrané pre ňu.
+  // Basa si z pôvodnej nesie vybrané tóny (posunuté), miesto na hmatníku sa nájde nanovo.
+  function inKey(song) {
+    const to = keyOf(song), from = song.key;
+    if (to === from) return song;
+    const move = function (tok) { return tok ? Theory.transpose(tok, from, to) : ''; };
+    const all = song.grips || {}, bass = {}, by = Theory.shift(from, to);
+    Object.keys(all.kontrabas || {}).forEach(function (w) {
+      const g = all.kontrabas[w], pc = Bass.pickPc(g.grip);
+      if (pc !== null) bass[w] = { chord: move(g.chord), grip: String((pc + by) % 12) };
+    });
+    return Object.assign({}, song, {
+      key: to, playKey: undefined,
+      bars: song.bars.map(function (b) { return Object.assign({}, b, { chords: b.chords.map(move) }); }),
+      grips: { viola: all[gripSlot(song, 'viola')] || {}, husle: all[gripSlot(song, 'husle')] || {},
+        kontrabas: Object.assign(bass, all[gripSlot(song, 'kontrabas')]) }
+    });
+  }
+
   // Prvé políčko úseku, kým znie ten istý akord — podľa neho sa ukladá vlastný hmat.
   // Úsek sa prerušuje na začiatku opakovania a na začiatku 2. konca.
   function runKeys(song, tokens, n) {
@@ -100,5 +127,5 @@
     return { cls: (start ? ' start' : '') + (end ? ' end' : ''), html: html };
   }
 
-  global.Lines = { marks: marks, steps: steps, pickAt: pickAt, kontra: kontra, bass: bass, play: play };
+  global.Lines = { keyOf: keyOf, gripSlot: gripSlot, inKey: inKey, marks: marks, steps: steps, pickAt: pickAt, kontra: kontra, bass: bass, play: play };
 })(window);

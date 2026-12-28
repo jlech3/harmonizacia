@@ -1,6 +1,6 @@
 // store.js — ukladanie piesní do localStorage (Fáza 1).
 // Dátový model piesne:
-//   { id, title, key, tempo, timeSig, accomp, artic, styles,
+//   { id, title, key, playKey (preladenie; akordy ostávajú v key), tempo, timeSig, accomp, artic, styles,
 //     bars: [ { chords: ["a", ""], k2 } ], reps: [ { a, b, v } ], grips,
 //     loop: { a, b, on } (slučka na učenie: prvý a posledný takt, či je zapnutá),
 //     style, region, difficulty, videoUrl, createdAt, updatedAt }

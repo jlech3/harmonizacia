@@ -52,6 +52,7 @@
     const s = global.Instruments.INSTRUMENTS[BASS].strings[+m[1]];
     return s ? { pc: (s.pc + +m[2]) % 12, key: p } : null;
   }
+  function pickPc(p) { const r = readPick(p); return r ? r.pc : null; }
   function placeKey(p) { return p.stringIndex + ':' + p.semis; }
 
   // Basový tón pre každý akord. picks[i] = pitch class, ktorý si používateľ vybral sám.
@@ -227,6 +228,7 @@
     computeLine: computeLine,
     places: places,
     placeKey: placeKey,
+    pickPc: pickPc,
     choices: choices
   };
 })(window);
