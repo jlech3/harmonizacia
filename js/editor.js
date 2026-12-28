@@ -363,7 +363,7 @@
 
   window.addEventListener('pagehide', function () { flush(); Sound.stop(); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
-  document.title = (song.title || 'Nová pieseň') + ' — Harmonizácia';
+  document.title = (song.title || 'Nová pieseň') + ' — Undertone';
   draw();
   if (!song.id && fine) document.getElementById('title').focus();
 })();

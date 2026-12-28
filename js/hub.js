@@ -10,7 +10,7 @@
     const chord = Theory.parseChord(now);
     const grip = Kontra.computeLine([chord], 'viola')[0].dvojhmat;
     UI.draw(app,
-      '<div><h1>Nauč sa harmonizovať ľudovky.</h1><a class="btn" href="kniznica.html">Otvoriť piesne</a></div>' +
+      '<div><h1>Nauč sa doprevádzať ľudové melódie.</h1><a class="btn" href="kniznica.html">Otvoriť piesne</a></div>' +
       '<section class="card glide" aria-label="Ukážka hmatu"><div class="head"><strong class="big">' + now + '</strong>' +
       UI.pills('chord', CHORDS.map(function (c) { return { id: c, label: c }; }), now, 'Akord') + '</div>' +
       Fingerboard.svg('viola', grip) + '</section>');

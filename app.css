@@ -30,6 +30,8 @@ h1 { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(
 .top nav { display: flex; align-items: center; gap: 0 28px; }
 .top a { padding: 12px 0; text-decoration: none; color: var(--mut); }
 .top a:hover, .top .brand, .top a[aria-current] { color: var(--ink); }
+.top .brand { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-family: var(--display); font-weight: 800; font-size: 25px; line-height: 1; letter-spacing: -.045em; }
+.top .brand img { display: block; width: auto; height: 36px; margin-top: 4px; }
 .theme { width: 44px; height: 44px; margin: 0 -10px 0 -12px; padding: 0; border: 0; border-radius: 50%; background: transparent; display: grid; place-items: center; }
 .theme svg { width: 22px; height: 22px; fill: none; stroke: var(--mut); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .theme:hover svg { stroke: var(--ink); }
@@ -140,7 +142,7 @@ h1 { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(
 .stage .line1 { display: flex; justify-content: space-between; align-items: center; gap: 16px; height: 116px; margin-bottom: 24px; }
 .word { display: inline-grid; }
 .word > * { grid-area: 1 / 1; font-family: var(--display); font-weight: 800; letter-spacing: -.04em; line-height: .95; white-space: nowrap; font-size: calc(var(--l, clamp(84px, 9vw, 128px)) * var(--z, 1)); animation: w-in var(--d) ease-out; }
-.word > .old { animation: w-out var(--d) ease-in forwards; }
+.word > .old { opacity: 0; animation: w-out var(--d) ease-in forwards; }
 .soon { --l: 48px; display: grid; justify-items: end; gap: 4px; font-size: 16px; color: var(--mut); }
 .soon .word { justify-items: end; }
 .stage .dot { transition: transform var(--d) cubic-bezier(.3, 0, .2, 1); }
@@ -154,7 +156,7 @@ h1 { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(
 .hit { position: absolute; inset: 0; width: 100%; border: 0; padding: 0; background: transparent; border-radius: inherit; }
 .hit:focus-visible { outline-offset: -6px; }
 @keyframes w-in { from { opacity: 0; transform: translateY(.18em); } }
-@keyframes w-out { to { opacity: 0; transform: translateY(-.18em); } }
+@keyframes w-out { from { opacity: 1; } to { opacity: 0; transform: translateY(-.18em); } }
 @keyframes g-in { from { opacity: 0; } }
 
 /* Upraviť */

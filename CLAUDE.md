@@ -1,4 +1,4 @@
-# Harmonizácia — webová aplikácia na učenie harmonizácie slovenských ľudových piesní
+# Undertone — webová aplikácia na učenie sprievodu slovenských ľudových piesní
 
 ## Používateľ a spôsob práce
 - **Vždy odpovedaj po slovensky.**
@@ -49,6 +49,7 @@ Každá vec je len na jednom mieste (nič neduplikovať).
 | `js/kontra.js` | `Kontra`: dvojhmaty s minimálnym pohybom, `allCandidates` (ponuka), `gripKey` |
 | `js/bass.js` | `Bass`: basový tón podľa postupu, `places` (Hmaty), `choices` (prepínanie klikom) |
 | `app.css` | vzhľad celej aplikácie, farby ako premenné (svetlé a tmavé) |
+| `img/` | logo (U ťahom sláka, „rozžeravený"): `znak.svg` do menu, `ikona.svg` na kartu prehliadača, `logo.svg` veľké |
 | `docs/vyskum.md` | zistenia zo štúdií (Árendás, Pávai, Garaj, Richter, Miškovský, Vizeli) |
 
 Tréning bol zrušený 26. 12. 2026 (ostal v histórii gitu); jeho nápad do budúcna je sluchové cvičenie.
@@ -127,6 +128,7 @@ Musicologica Slovaca 2011 (príklady 1 a 2, prílohy B a C; D. Holý). Implement
 - Čo najmenej klikania: všetko sa počíta a ukladá samo na pozadí, bez potvrdzovania.
 - Opakované akordy nie sú šedé a všetky akordy v piesni sú rovnako veľké.
 - Na hmatníku violy a huslí sú žlté čiary = durový hmat; tóny majú vždy tie isté farby podľa roly.
+- Pri „Obmedziť pohyb" v systéme sú animácie vypnuté — nič sa nesmie skrývať iba animáciou (staré názvy akordov sa tak prekrývali).
 - Zvuk sa smie spustiť až po kliknutí, inak ho prehliadač zablokuje.
 - Návrhy sa najprv kreslia v Claude Design, potom sa kódujú.
 
@@ -155,4 +157,4 @@ Otvorené otázky (bez odpovede, nerobiť bez pokynu):
 - vlastné nahrávky violy a basy od používateľa;
 - basová linka s prechodovými tónmi, kontra s plynulým vedením hlasov;
 - export/import všetkých piesní v UI;
-- názov aplikácie.
+- premenovanie repozitára a zverejnenie cez GitHub Pages (názov appky je od 26. 12. 2026 Undertone; kľúče v localStorage ostávajú `harmonizacia.*`, inak by sa stratili uložené piesne).

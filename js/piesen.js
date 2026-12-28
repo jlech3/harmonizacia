@@ -10,7 +10,7 @@
     return;
   }
   Store.normalizeSlots(song);
-  document.title = (song.title || 'Bez názvu') + ' — Harmonizácia';
+  document.title = (song.title || 'Bez názvu') + ' — Undertone';
 
   const INST = [{ id: 'viola', label: 'Viola' }, { id: 'husle', label: 'Husle' }, { id: 'kontrabas', label: 'Basa' }];
   const per = Store.slotsFor(song.timeSig);

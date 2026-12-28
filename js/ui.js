@@ -81,7 +81,7 @@
     if (!host) return;
     const page = decodeURIComponent(location.pathname.split('/').pop() || '');
     host.className = 'top';
-    host.innerHTML = '<a class="brand" href="index.html">Harmonizácia</a><nav aria-label="Hlavné menu">' +
+    host.innerHTML = '<a class="brand" href="index.html"><img src="img/znak.svg" alt="" width="33" height="36">undertone</a><nav aria-label="Hlavné menu">' +
       PAGES.map(function (p) {
         const here = p.files.indexOf(page) !== -1;
         return '<a href="' + p.href + '"' + (here ? ' aria-current="page"' : '') + '>' + p.label + '</a>';
