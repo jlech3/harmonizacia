@@ -285,6 +285,12 @@
         '29': { chord: 'E7', grip: '0:4' }, '31': { chord: 'E', grip: '1:2' }, '32': { chord: 'A', grip: '1:4' },
         '33': { chord: 'A7', grip: '2:2' } } } }
   ];
+  // Pôvodné znenie piesne, ktorá prišla s aplikáciou (podľa názvu), alebo null.
+  function original(song) {
+    const t = String(song.title || '').trim().toLowerCase();
+    const s = SAMPLES.find(function (x) { return x.title.toLowerCase() === t; });
+    return s ? normalizeSlots(JSON.parse(JSON.stringify(s))) : null;
+  }
   // Piesne pridané neskôr: doplnia sa raz aj tam, kde už aplikácia bežala. Keď ich
   // používateľ zmaže, už sa nevrátia.
   const ADDED = 'harmonizacia.added.v1';
@@ -319,6 +325,7 @@
     save: save,
     remove: remove,
     restore: restore,
+    original: original,
     accompOf: accompOf,
     stylesFor: stylesFor,
     setAccomp: setAccomp,

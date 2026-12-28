@@ -37,7 +37,7 @@ Každá vec je len na jednom mieste (nič neduplikovať).
 | `index.html` + `js/hub.js` | Domov: nadpis, odkaz na piesne, ukážka hmatu (a, d, E7) |
 | `kniznica.html` + `js/kniznica.js` | **Piesne**: karty, hľadanie bez diakritiky, mazanie hneď s tlačidlom „Vrátiť" (10 s) |
 | `piesen.html` + `js/piesen.js` | **Pieseň**: jeden hmatník; karta stojí, prsty sa posunú po svojej strune a názov sa prelne, ďalší hmat je naznačený čiarkovane (posúvanie celých rámikov ťahalo oči, zrušené). Klik na hmat = iný hmat (uloží sa sám), klik na akord = skok, medzerník = prehrať/zastaviť. **Slučka** (tlačidlo so šípkami): klik na prvý a posledný takt → idú dookola bez značiek opakovania, klik mimo = nová slučka, pamätá si ju pieseň. Viola/Husle/Basa, tempo ±5, **tónina** (výber pri názve, „Späť na…“), Duvaj/Dupľa/Čardáš/Estam/Hupavý |
-| `editor.html` + `js/editor.js` | **Upraviť**: políčka po dobách (píše sa priamo alebo z palety), ťahanie cez takty → Opakovať / Iný koniec / Zmazať, Ctrl+Z, spodky a dĺžka tónu estamu; ukladá sa samo |
+| `editor.html` + `js/editor.js` | **Upraviť**: políčka po dobách (píše sa priamo alebo z palety), ťahanie cez takty → Opakovať / Iný koniec / Zmazať, Ctrl+Z, spodky a dĺžka tónu estamu; ukladá sa samo. Pieseň zo `SAMPLES`, ktorá sa líši od pôvodnej, má „Vrátiť pôvodné akordy“ (`Store.original`) |
 | `hmaty.html` + `js/hmaty.js` | **Hmaty**: akord tóniny alebo napísaný → zloženie, všetky hmaty, zvuk. URL `hmaty.html?chord=E7&key=a-mol` |
 | `js/theme.js` | svetlý/tmavý vzhľad (`harmonizacia.theme.v1`), načítava sa v `<head>`; kým si nevyberie, platí nastavenie systému |
 | `js/ui.js` | menu, `UI.draw` (prekreslí len to, čo sa zmenilo — kvôli kurzoru a plynulým prstom), `UI.actions` (`data-do` / `data-v`) |

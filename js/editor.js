@@ -86,6 +86,7 @@
     if (!undo.length) return;
     typing = null;
     E = JSON.parse(undo.pop());
+    if (E.key) { song.key = E.key; delete E.key; }
     view.sel = null;
     fitStyle();
     changed();
@@ -94,6 +95,18 @@
   }
   // Zápis z nôt sa po odchode z políčka prepíše na náš: Gm6 → g6, Adim → A0.
   function tidy() { E.bars.forEach(function (b) { b.c = b.c.map(Theory.clean); }); }
+
+  // Pieseň, ktorá prišla s aplikáciou a už sa od pôvodnej líši, sa dá vrátiť (aj s taktmi a opakovaním).
+  function lostOriginal() {
+    const o = Store.original(song);
+    if (!o) return null;
+    const text = function (key, meter, bars, reps) {
+      return JSON.stringify([key, meter, bars, reps.map(function (r) { return [r.a, r.b, r.v]; })]);
+    };
+    const mine = E.bars.filter(function (b) { return !b.auto; }).map(function (b) { return [b.c.map(Theory.clean), !!b.k2]; });
+    const orig = o.bars.map(function (b) { return [b.chords.map(Theory.clean), !!b.k2]; });
+    return text(song.key, E.timeSig, mine, E.reps) === text(o.key, o.timeSig, orig, o.reps) ? null : o;
+  }
 
   function insertBar(i, k2) {
     E.bars.splice(i, 0, emptyBar(k2));
@@ -249,7 +262,8 @@
     UI.draw(app,
       '<div class="head"><input class="title-in" id="title" aria-label="Názov piesne" placeholder="Názov piesne" autocomplete="off" value="' + UI.esc(song.title) + '">' +
       '<div class="row"><button type="button" class="btn" data-do="done">Hotovo</button><button type="button" class="btn line" data-do="play">' + (view.play ? 'Zastaviť' : 'Prehrať') + '</button>' +
-      '<button type="button" class="text-btn" data-do="back" title="Ctrl + Z"' + (undo.length ? '' : ' disabled') + '>O krok späť</button></div>' +
+      '<button type="button" class="text-btn" data-do="back" title="Ctrl + Z"' + (undo.length ? '' : ' disabled') + '>O krok späť</button>' +
+      (lostOriginal() ? '<button type="button" class="text-btn" data-do="original">Vrátiť pôvodné akordy</button>' : '') + '</div>' +
       '<div class="row"><select class="select" id="key" aria-label="Tónina">' + UI.keyOptions(song.key) + '</select>' +
       '<select class="select" id="meter" aria-label="Takt">' + meters.map(function (m) { return '<option' + (m === E.timeSig ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select>' +
       '<div class="tempo" role="group" aria-label="Tempo"><button type="button" data-do="tempo" data-v="-5" aria-label="Pomalšie">−</button><span>Tempo ' + song.tempo + '</span><button type="button" data-do="tempo" data-v="5" aria-label="Rýchlejšie">+</button></div></div>' +
@@ -275,6 +289,20 @@
     },
     play: function () { if (view.play) stop(); else play(); },
     back: back,
+    original: function () {
+      const o = lostOriginal();
+      if (!o) return;
+      if (view.play) stop();
+      typing = null;
+      remember({ key: song.key });
+      Object.assign(song, { key: o.key, timeSig: o.timeSig, bars: o.bars, reps: o.reps, grips: o.grips || {} });
+      delete song.loop;
+      E = fromSong();
+      view.sel = null; view.other = false;
+      fitStyle();
+      changed();
+      draw();
+    },
     add: function () { change(function () { E.bars.push(emptyBar(E.bars[E.bars.length - 1].k2)); E.t = E.bars.length - 1; E.s = 0; }); focusSlot(); },
     put: function (tok) {
       change(function () { E.bars[E.t].c[E.s] = tok; delete E.bars[E.t].auto; step(); view.other = false; });
