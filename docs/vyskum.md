@@ -19,7 +19,10 @@ Zistenia zo štúdií, z ktorých vychádzal denný tréning (zrušený 26. 12. 
 - **Vizeli, Máté**: *Erdélyi adatközlő brácsások hangszertanulási módozatai.* Parlando 2023/6.
   https://www.parlando.hu/2023/2023-6/Vizeli_Mate.pdf
 - **Ambrózová, Jana**: *Analýza rytmického sprievodu v ľudových hudbách na Slovensku.*
-  Musicologica Slovaca 2011 (rytmus spodkov — pozri CLAUDE.md).
+  Musicologica Slovaca 2011, s. 73–107 (rytmus spodkov — časť 9).
+- **Ambrózová, Jana**: *The Rhythmic Accompaniment in Traditional String Bands in Slovakia: The Analysis
+  of Osminový Duvaj.* ICTM Study Group on Music and Dance of the Slavic World, 2020.
+- **Ambrózová, Jana**: *Rytmický sprievod kontrášov v Telgárte I.* Musicologica 1/2021, musicologica.eu.
 
 ## 1. Akord sa riadi kostrovými tónmi melódie
 - Sprievod nekopíruje každý tón melódie, ale jej **kostrové (hlavné) tóny** a k nim hrá akord
@@ -97,6 +100,19 @@ Zistenia zo štúdií, z ktorých vychádzal denný tréning (zrušený 26. 12. 
 - Ďalej sa žiak pridal do kapely („štvrtý violista“) a učil sa **počúvaním a napodobňovaním**;
   opravovali ho len pri veľkých chybách.
 - Akordy pomenúvali číslami podľa prsta (G = 1, C = 2, A = 3…) — názvy poznali až od zberateľov.
+
+## 9. Spodky: ako znie ťah sláčika (Ambrózová)
+- **Názvy:** čardáš = jednoduchý / štvrťový duvaj; duvaj = dvojitý / osminový duvaj, dvojsmyk, u Garaja delený duvaj.
+  Názov „dupľa“ sme v literatúre nenašli.
+- **Čardáš** (V4, príloha A, M. Zachar 126 BPM, J. Berky-Búďan 140 BPM): dve štvrte na jeden ťah, rovnako dlhé,
+  každá vedome pritlačená; po pritlačení zvuk zoslabne a znova narastie, na zmene ťahu len klesne, ticho tam nie je.
+  Sklon k silnejšej 2. a 4. dobe, u R. Pokoša aj k jej skoršiemu nástupu — čardáš tým „ťahá“ (Telgárt).
+- **Duvaj:** 26 variantov u 15 hráčov. Podpoľanie takmer výhradne V8-A-1212 (zastavenie sláčika, dôraz na 2. a 4.
+  osmine), Horehronie V8-B-3232 a 2021. Bez zastavenia a rovnako (V8-B-2222-xxxx): Hrochoť, Šumiac, Telgárt.
+- V rýchlejšom tempe sa dĺžky osmín vyrovnávajú; hráč mení varianty aj počas jednej piesne.
+- **Basa:** v čardáši viaže po dvoch ako kontra; v prepise duvaja z Hrochote hrá väčšinou krátke tóny na dobu.
+- **Es-tam:** krátko (S), krátko s položením sláčika v pauze (Sx, počuť škrtnutie), naplno (T), presah (P, pomalé tempo).
+- Ani dva takty živej hry nie sú rovnaké; človek postrehne odchýlku asi od 5 až 15 ms.
 
 ## Čo z toho vyplývalo pre tréning
 | Zistenie | Cvičenie |

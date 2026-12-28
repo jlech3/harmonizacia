@@ -44,6 +44,16 @@
     return isRoot ? base : -10;
   }
 
+  // Vlastný výber: „struna:poltón" (tón aj miesto), v starších piesňach len pitch class.
+  function readPick(p) {
+    if (p == null) return null;
+    const m = /^(\d):(\d+)$/.exec(p);
+    if (!m) return { pc: +p, key: null };
+    const s = global.Instruments.INSTRUMENTS[BASS].strings[+m[1]];
+    return s ? { pc: (s.pc + +m[2]) % 12, key: p } : null;
+  }
+  function placeKey(p) { return p.stringIndex + ':' + p.semis; }
+
   // Basový tón pre každý akord. picks[i] = pitch class, ktorý si používateľ vybral sám.
   function tones(chords, picks) {
     const N = chords.length;
@@ -135,14 +145,19 @@
   // Vráti jeden hmat (miesto) pre každý akord.
   function computeLine(chords, picks) {
     const group = [], heads = [], headPicks = [];
+    const own = chords.map(function (c, i) { return readPick(picks && picks[i]); });
     chords.forEach(function (c, i) {
-      const p = picks && picks[i] != null ? picks[i] : null;
+      const p = own[i] ? own[i].pc : null;
       const g = heads.length - 1;
       if (g < 0 || heads[g].token !== c.token || headPicks[g] !== p) { heads.push(c); headPicks.push(p); }
       group.push(heads.length - 1);
     });
     const toneOf = tones(heads, headPicks);
-    const cands = chords.map(function (c, i) { return positions(toneNote(c, toneOf[group[i]])); });
+    const cands = chords.map(function (c, i) {
+      const all = positions(toneNote(c, toneOf[group[i]]));
+      const mine = own[i] && own[i].key ? all.filter(function (p) { return placeKey(p) === own[i].key; }) : [];
+      return mine.length ? mine : all;
+    });
     const n = cands.length;
     if (!n) return [];
 
@@ -174,33 +189,44 @@
     return chosen;
   }
 
+  // Jeden tón na každej strune, kde sa dá zahrať, najpohodlnejšie miesto prvé.
+  function onStrings(note) {
+    const byString = {};
+    positions(note).forEach(function (p) {
+      const old = byString[p.stringIndex];
+      if (!old || staticCost(p) < staticCost(old)) byString[p.stringIndex] = p;
+    });
+    return Object.keys(byString).map(function (k) { return byString[k]; })
+      .sort(function (a, b) { return staticCost(a) - staticCost(b); });
+  }
+
   // Miesta basového tónu pre príručku Hmaty: na každej strune jedno, najpohodlnejšie prvé.
   // Pri zmenšenom akorde striedavo základný tón a zmenšená kvinta.
   function places(chord) {
     const dim = chord.kind === 'dim' || chord.kind === 'dim7';
     const lists = (dim ? [chord.root, chord.fifth] : [defaultTone(chord)]).map(function (n) {
-      const byString = {};
-      positions(toneNote(chord, n)).forEach(function (p) {
-        const old = byString[p.stringIndex];
-        if (!old || staticCost(p) < staticCost(old)) byString[p.stringIndex] = p;
-      });
-      return Object.keys(byString).map(function (k) { return byString[k]; })
-        .sort(function (a, b) { return staticCost(a) - staticCost(b); });
+      return onStrings(toneNote(chord, n));
     });
     const out = [];
     for (let i = 0; i < 4; i++) lists.forEach(function (l) { if (l[i]) out.push(l[i]); });
     return out;
   }
 
-  // Tóny, medzi ktorými sa v piesni prepína kliknutím (pitch classy, bežný tón prvý).
+  // Miesta, medzi ktorými sa v piesni prepína kliknutím: najprv bežný tón na všetkých strunách
+  // (najpohodlnejšie miesto prvé), potom ostatné tóny akordu.
   function choices(chord) {
     const first = defaultTone(chord);
-    return [first].concat(chord.notes.filter(function (n) { return n !== first; })).map(function (n) { return n.pc; });
+    const out = [];
+    [first].concat(chord.notes.filter(function (n) { return n !== first; })).forEach(function (n) {
+      onStrings(toneNote(chord, n)).forEach(function (p) { out.push(placeKey(p)); });
+    });
+    return out;
   }
 
   global.Bass = {
     computeLine: computeLine,
     places: places,
+    placeKey: placeKey,
     choices: choices
   };
 })(window);

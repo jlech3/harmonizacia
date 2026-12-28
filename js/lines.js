@@ -55,23 +55,25 @@
   function bass(song, list, skipKey) {
     const real = list.filter(function (x) { return x.chord; });
     const line = Bass.computeLine(real.map(function (x) { return x.chord; }), real.map(function (x) {
-      const p = x.key === skipKey ? null : pickAt(song, 'kontrabas', x);
-      return p == null ? null : +p;
+      return x.key === skipKey ? null : pickAt(song, 'kontrabas', x);
     }));
     let k = 0;
     return list.map(function (x) { return x.chord ? [line[k++]] : null; });
   }
 
-  // Prehrá doby od indexu `from`. opts: { inst, mode, onStep(index do list) }
+  // Prehrá doby od indexu `from`. opts: { inst, mode, ring, onStep(index do list) }
+  // ring = indexy dôb, ktoré idú dookola (slučka); hmaty ostávajú tie isté ako v celej piesni.
   function play(song, list, from, opts) {
     const k = kontra(song, list, opts.inst), b = bass(song, list);
     const slots = list.map(function (x, i) {
-      return x.chord ? { beat: x.beat, bass: b[i][0].pc, kontra: k[i].map(function (n) { return n.midi; }) } : null;
-    }).slice(from);
-    Sound.playSlots(slots, {
+      return x.chord ? { beat: x.beat, bass: b[i][0].midi, kontra: k[i].map(function (n) { return n.midi; }) } : null;
+    });
+    const ring = opts.ring;
+    Sound.playSlots(ring ? ring.map(function (i) { return slots[i]; }) : slots.slice(from), {
       bpm: song.tempo || 100, style: Store.accompOf(song), artic: song.artic || 'auto',
-      accent: Store.accentOf(song), lengths: Store.lengthsOf(song), mode: opts.mode || 'band',
-      onStep: function (i) { opts.onStep(i < 0 ? -1 : i + from); }
+      mode: opts.mode || 'band',
+      loop: !!ring, start: ring ? Math.max(0, ring.indexOf(from)) : 0,
+      onStep: function (i) { opts.onStep(i < 0 ? -1 : ring ? ring[i] : i + from); }
     });
   }
 

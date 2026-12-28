@@ -1,5 +1,6 @@
 // piesen.js — stránka piesne: jeden hmatník s akordom, ktorý práve znie, a čiarkovane
 // naznačeným ďalším; vľavo takty. Klik na takt = skok, klik na hmat = iný hmat (uloží sa k piesni).
+// Slučka: vyberie sa prvý a posledný takt a tie idú dookola (bez značiek opakovania).
 (function () {
   'use strict';
 
@@ -22,6 +23,19 @@
     at: Math.max(first, 0), playing: false, prev: null, change: 0, picked: false
   };
   let line = [];
+  // Slučka: loop = { a, b, on } uložená pri piesni; pick = práve sa vyberá ({ a: null } alebo { a: takt }).
+  let loop = Store.loopOf(song), pick = null, ring = null;
+  // Doby v slučke. Berie prvý výskyt taktu v piesni, aby hmaty ostali také ako pri celej piesni.
+  function setRing() {
+    ring = null;
+    if (!loop || !loop.on || pick) return;
+    ring = [];
+    for (let t = loop.a; t <= loop.b; t++) {
+      const i = steps.findIndex(function (x) { return x.bar === t; });
+      for (let s = 0; s < per; s++) ring.push(i + s);
+    }
+  }
+  function saveLoop() { song.loop = loop; Store.save(song); }
   function isBass() { return state.inst === 'kontrabas'; }
   function computeLine(skipKey) { return isBass() ? Lines.bass(song, steps, skipKey) : Lines.kontra(song, steps, state.inst, skipKey); }
 
@@ -31,16 +45,24 @@
     return i;
   }
   function nextChange(i) {
+    const p = ring ? ring.indexOf(i) : -1;
+    if (p >= 0) { // po poslednom takte slučky príde znova prvý
+      for (let k = 1; k < ring.length; k++) {
+        const j = ring[(p + k) % ring.length];
+        if (steps[j].chord && steps[j].token !== steps[i].token) return j;
+      }
+      return -1;
+    }
     for (let j = i + 1; j < steps.length; j++) if (steps[j].chord && steps[j].token !== steps[i].token) return j;
     return -1;
   }
 
   // ---- iný hmat ----
-  // Možnosti pre akord: dvojhmaty kontry, pri base tóny akordu. Každá má kľúč na uloženie.
-  function keyOf(notes) { return isBass() ? String(notes[0].pc) : Kontra.gripKey(notes); }
+  // Možnosti pre akord: dvojhmaty kontry, pri base tóny akordu na jednotlivých strunách. Každá má kľúč na uloženie.
+  function keyOf(notes) { return isBass() ? Bass.placeKey(notes[0]) : Kontra.gripKey(notes); }
   function optionsAt(i) {
     const chord = steps[i].chord;
-    if (isBass()) return Bass.choices(chord).map(String);
+    if (isBass()) return Bass.choices(chord);
     return Kontra.allCandidates(chord, state.inst).map(function (c) {
       const g = c.notes, low = Math.min(g[0].stringIndex, g[1].stringIndex);
       return { key: Kontra.gripKey(c), rank: low * 100 + g[0].semis + g[1].semis };
@@ -81,7 +103,7 @@
       (n < 0 ? '' : '<div class="soon"><span>Potom</span>' + word(steps[n].token, pn < 0 ? '' : steps[pn].token) + '</div>') + '</div>' +
       Fingerboard.svg(state.inst, line[i], { notes: n < 0 ? [] : line[n], key: state.change }) +
       (opts.length > 1 ? '<div class="count" aria-hidden="true">' + opts.map(function (k) { return '<i' + (k === cur ? ' class="on"' : '') + '></i>'; }).join('') + '</div>' +
-      '<button type="button" class="hit" data-do="other" title="' + (isBass() ? 'Iný tón' : 'Iný hmat') + '" aria-label="Prepnúť na iný hmat"></button>' : '') +
+      '<button type="button" class="hit" data-do="other" title="' + (isBass() ? 'Iná struna alebo tón' : 'Iný hmat') + '" aria-label="Prepnúť na iný hmat"></button>' : '') +
       '</section></div>';
   }
 
@@ -99,11 +121,24 @@
   const longest = Math.max.apply(null, written.map(function (s) { return s.length * 1.2 + s.reduce(function (n, x) { return n + x.token.length; }, 0); }));
   const barsStyle = '--cols: ' + (longest > 18 ? 2 : longest > 14 ? 3 : longest > 6.5 ? 4 : 8) + '; --cols-s: ' + (longest > 18 ? 1 : longest > 12 ? 2 : longest > 9.5 ? 3 : 4) + '; --seg-s: ' + (longest > 7 ? 17 : 20) + 'px';
 
+  const LOOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>';
+  function loopOn() { return !!(pick || ring); }
+  function loopText() {
+    if (pick) return pick.a === null ? 'Klikni na prvý takt' : 'A teraz na posledný';
+    return loop.a === loop.b ? 'Dookola takt ' + (loop.a + 1) : 'Dookola takty ' + (loop.a + 1) + ' – ' + (loop.b + 1);
+  }
+  function loopClass(t) {
+    const r = pick ? (pick.a === null ? null : { a: pick.a, b: null }) : ring ? loop : null;
+    if (!r) return '';
+    if (t < r.a || t > (r.b === null ? r.a : r.b)) return pick ? '' : ' off';
+    return ' in' + (t === r.a ? ' from' : '') + (t === r.b ? ' to' : '');
+  }
   function barsHtml() {
     const now = steps[state.at];
-    return '<section class="bars" aria-label="Akordy piesne" style="' + barsStyle + '">' + written.map(function (segs, t) {
+    return '<section class="bars" aria-label="Akordy piesne" style="' + barsStyle + '">' +
+      '<p class="loop-line" aria-live="polite">' + (loopOn() ? '<span>' + loopText() + '</span>' + (ring ? '<button type="button" class="text-btn" data-do="reloop">Zmeniť</button>' : '') : '') + '</p>' + written.map(function (segs, t) {
       const m = Lines.marks(song, t);
-      return '<div class="bar' + m.cls + '" data-bar="' + t + '">' + m.html + segs.map(function (s) {
+      return '<div class="bar' + m.cls + loopClass(t) + '" data-bar="' + t + '">' + m.html + segs.map(function (s) {
         const on = now.bar === t && now.beat >= s.from && now.beat <= s.to;
         return '<button type="button" class="seg' + (on ? ' on' : '') + '"' + (longest > 6.5 ? ' style="flex-basis: auto"' : '') + ' data-do="jump" data-v="' + t + '.' + s.from + '">' + (UI.esc(s.token) || '–') + '</button>';
       }).join('') + '</div>';
@@ -116,6 +151,7 @@
     UI.draw(app,
       '<div class="head"><div class="title"><h1>' + UI.esc(song.title || 'Bez názvu') + '</h1><span>' + Theory.getKey(song.key).display + '</span><a href="' + edit + '">Upraviť</a></div>' +
       (first < 0 ? '' : '<div class="row"><button type="button" class="btn" data-do="play" title="Medzerník">' + (state.playing ? 'Zastaviť' : 'Prehrať') + '</button>' +
+      '<button type="button" class="loop" data-do="loop" aria-pressed="' + loopOn() + '" aria-label="Slučka" title="Hrať časť dookola">' + LOOP + '</button>' +
       UI.pills('inst', INST, state.inst, 'Čo hráš') +
       '<div class="tempo" role="group" aria-label="Tempo"><button type="button" data-do="tempo" data-v="-5" aria-label="Pomalšie">−</button><span>Tempo ' + song.tempo + '</span><button type="button" data-do="tempo" data-v="5" aria-label="Rýchlejšie">+</button></div>' +
       (styles.length > 1 ? '<div class="styles">' + UI.pills('style', styles, Store.accompOf(song), 'Štýl spodkov') + '</div>' : '') + '</div>') + '</div>' +
@@ -149,11 +185,17 @@
 
   // ---- prehrávanie ----
   function play() {
+    if (ring && ring.indexOf(state.at) < 0) {
+      const x = steps[state.at];
+      const same = ring.find(function (i) { return steps[i].bar === x.bar && steps[i].beat === x.beat; });
+      go(same === undefined ? ring[0] : same);
+    }
     state.playing = true;
     lastBar = -1;
     Lines.play(song, steps, state.at, {
       inst: isBass() ? (pref.inst === 'husle' ? 'husle' : 'viola') : state.inst,
       mode: isBass() ? 'bass' : 'band',
+      ring: ring,
       onStep: function (i) {
         if (i < 0) { state.playing = false; draw(); } else go(i);
       }
@@ -165,15 +207,53 @@
     if (first < 0) return;
     if (state.playing) { stop(); return; }
     // po dohraní začni odznova, inak pokračuj od vybraného miesta
-    if (nextChange(state.at) < 0 && steps[state.at].bar === steps[steps.length - 1].bar) go(Math.max(first, 0));
+    if (!ring && nextChange(state.at) < 0 && steps[state.at].bar === steps[steps.length - 1].bar) go(Math.max(first, 0));
     play();
   }
 
+  // ---- slučka ----
+  function startPick(a) {
+    if (state.playing) { state.playing = false; Sound.stop(); }
+    pick = { a: a };
+    setRing();
+    draw();
+    showBars();
+  }
+  function pickBar(t) {
+    if (pick.a === null) { startPick(t); return; }
+    loop = { a: Math.min(pick.a, t), b: Math.max(pick.a, t), on: true };
+    pick = null;
+    setRing();
+    saveLoop();
+    go(ring[0]);
+    play();
+  }
+  function toggleLoop() {
+    if (pick) pick = null; // výber sa zruší
+    else if (!loop) { startPick(null); return; }
+    else loop.on = !loop.on;
+    setRing();
+    if (loop) saveLoop();
+    if (state.playing) play();
+    else if (ring && ring.indexOf(state.at) < 0) go(ring[0]);
+    else draw();
+  }
+  // Na mobile sú takty pod hmatníkom — pri výbere ich ukáž.
+  function showBars() {
+    const r = app.querySelector('.bars').getBoundingClientRect(), col = app.querySelector('.stage-col').getBoundingClientRect();
+    const top = col.width > window.innerWidth * 0.7 ? col.height + 12 : 28;
+    if (r.top < top || r.top > window.innerHeight * 0.75) window.scrollBy({ top: r.top - top, behavior: calm ? 'auto' : 'smooth' });
+  }
+
   UI.actions(app, {
+    loop: toggleLoop,
+    reloop: function () { startPick(null); },
     play: toggle,
     other: otherGrip,
     jump: function (v) {
       const p = v.split('.');
+      if (pick) { pickBar(+p[0]); return; }
+      if (ring && (+p[0] < loop.a || +p[0] > loop.b)) { startPick(+p[0]); return; } // klik mimo = nová slučka
       go(steps.findIndex(function (x) { return x.bar === +p[0] && x.beat === +p[1]; }));
       if (state.playing) play();
     },
@@ -215,5 +295,7 @@
 
   song.tempo = song.tempo || 100;
   if (first >= 0) line = computeLine();
+  setRing();
+  if (ring) state.at = ring[0];
   draw();
 })();

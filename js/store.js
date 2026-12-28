@@ -1,7 +1,8 @@
 // store.js — ukladanie piesní do localStorage (Fáza 1).
 // Dátový model piesne:
-//   { id, title, key, tempo, timeSig, accomp, accent, lengths, artic, styles,
+//   { id, title, key, tempo, timeSig, accomp, artic, styles,
 //     bars: [ { chords: ["a", ""], k2 } ], reps: [ { a, b, v } ], grips,
+//     loop: { a, b, on } (slučka na učenie: prvý a posledný takt, či je zapnutá),
 //     style, region, difficulty, videoUrl, createdAt, updatedAt }
 // Akordy sú tokeny, ktoré pozná Theory.parseChord ("a", "G7", "g6", "A0", "Cis"...).
 // Opakovanie: a = prvý takt, b = posledný, v = kde sa začína 1. koniec (alebo null);
@@ -40,8 +41,6 @@
       timeSig: '2/4',
       accomp: 'estam',
       artic: 'auto',
-      accent: '',
-      lengths: '',
       style: '',
       region: '',
       difficulty: '',
@@ -84,17 +83,18 @@
   // Štýly spodkov (rytmický sprievod basy a kontry) podľa J. Ambrózovej:
   // Analýza rytmického sprievodu v ľudových hudbách na Slovensku (Musicologica Slovaca, 2011),
   // príklad 1 (kontra a–e) a príklad 2 (kontrabas a–d). Rytmy samotné sú v audio.js.
-  // Bežné tri sa dajú prepnúť pri každej piesni v párnom takte, valčík patrí k 3/4;
+  // Bežné štyri sa dajú prepnúť pri každej piesni v párnom takte, valčík patrí k 3/4;
   // „Štvrte" a „Osminy" ostávajú len piesňam, ktoré ich už majú.
   const ACCOMP = [
-    { id: 'duvaj8', label: 'Duvaj' },    // osminový duvaj: dve osminy v jednom ťahu
+    { id: 'duvaj8', label: 'Duvaj' },    // osminový duvaj: dve osminy v jednom ťahu, všetko rovnako
+    { id: 'dupla', label: 'Dupľa' },     // podpoliansky duvaj: zastavený sláčik, prízvuk na druhej
     { id: 'duvaj4', label: 'Čardáš' },   // štvrťový duvaj: štvrte viazané po dvoch
     { id: 'estam',  label: 'Estam' },    // basa na dobu, kontra medzi dobami
     { id: 'valcik', label: 'Valčík' },   // basa na 1. dobu, kontra na 2. a 3.
     { id: 'stvrte', label: 'Štvrte' },   // archaický: obaja štvrť na každú dobu
     { id: 'osminy', label: 'Osminy' }    // kontra štyri samostatné osminy
   ];
-  const EVEN_STYLES = ['duvaj8', 'duvaj4', 'estam'];
+  const EVEN_STYLES = ['duvaj8', 'dupla', 'duvaj4', 'estam'];
   // Štýly, ktoré sa pri piesni ponúkajú.
   function stylesFor(song) {
     const now = accompOf(song);
@@ -104,56 +104,21 @@
   }
   // Artikulácia es-tamu a valčíka (Ambrózová, príloha B: S, T, P).
   const ARTIC = [
-    { id: 'auto', label: 'Podľa tempa' },
     { id: 'staccato', label: 'Krátko' },
-    { id: 'tenuto', label: 'Naplno' }
+    { id: 'tenuto', label: 'Naplno' },
+    { id: 'tempo', label: 'Podľa tempa' }
   ];
-  // Automatická voľba podľa tempa — tempá hráčov v štúdii: P 80–100, S 100–150, T 180–190.
+  // Kým si používateľ nevyberie ('auto'), hrá sa krátko. Voľba podľa tempa — tempá hráčov v štúdii: P 80–100, S 100–150, T 180–190.
   function resolveArtic(artic, bpm) {
-    if (artic && artic !== 'auto') return artic;
+    if (artic !== 'tempo') return artic && artic !== 'auto' ? artic : 'staccato';
     if (bpm >= 170) return 'tenuto';
     if (bpm < 100) return 'presah';
     return 'staccato';
   }
-  // Prízvukovanie (kritérium 2 v štúdii; číslice = jednotky modelu v poradí):
-  // 1 = bez výrazného prízvuku (len zmena ťahu), 2 = vedomý prízvuk. Prvá voľba je predvolená.
-  // Osminový duvaj: 1212 je východiskový model, 2222 a 2121 sa v tabuľke hráčov (príloha C)
-  // vyskytujú rovnako často. Štvrťový duvaj: obaja meraní hráči (príloha A) hrali 2222.
-  const ACCENTS = {
-    duvaj8: [
-      { id: '1212', label: 'Na druhej' },
-      { id: '2222', label: 'Rovnako' },
-      { id: '2121', label: 'Na prvej' }
-    ],
-    duvaj4: [
-      { id: '2222', label: 'Rovnako' },
-      { id: '1212', label: 'Na druhej' }
-    ]
-  };
-  // Dĺžky osmín osminového duvaja (kritérium 3 v štúdii): xxxx = rovnako dlhé,
-  // kdxx = v prvom poltaktí prvá osmina kratšia. V tabuľke hráčov ide 2222 prevažne
-  // s xxxx, 1212 s kdxx — preto predvolené podľa prízvukovania.
-  const LENGTHS = [
-    { id: 'kdxx', label: 'Kratšia' },
-    { id: 'xxxx', label: 'Rovnaká' }
-  ];
-  function defaultLengths(accent) { return accent === '2222' ? 'xxxx' : 'kdxx'; }
-  // Dĺžky osmín piesne (null, ak štýl nie je osminový duvaj).
-  function lengthsOf(song) {
-    if (accompOf(song) !== 'duvaj8') return null;
-    if (song.lengths === 'kdxx' || song.lengths === 'xxxx') return song.lengths;
-    return defaultLengths(accentOf(song));
-  }
-
-  // Prízvukovanie piesne pre jej štýl (null, ak sa štýlu netýka).
-  function accentOf(song) {
-    const list = ACCENTS[accompOf(song)];
-    if (!list) return null;
-    return list.some(function (a) { return a.id === song.accent; }) ? song.accent : list[0].id;
-  }
-
   // Štýl piesne; staršie piesne bez nastavenia odhadne zo žánru a metra.
   function accompOf(song) {
+    // staršie piesne mali dupľu ako duvaj s prízvukom na druhej
+    if (song.accomp === 'duvaj8' && song.accent === '1212') return 'dupla';
     if (song.accomp && ACCOMP.some(function (a) { return a.id === song.accomp; })) return song.accomp;
     const st = (song.style || '').toLowerCase();
     if (song.timeSig === '3/4') return 'valcik';
@@ -162,31 +127,26 @@
     return 'estam';
   }
 
-  // Prepne štýl piesne. Prízvuk, dĺžky a artikuláciu si pieseň pamätá pre každý štýl zvlášť.
+  // Prepne štýl piesne. Dĺžku tónu si pieseň pamätá pre každý štýl zvlášť.
   function rememberStyle(song) {
-    const all = song.styles = Object.assign({}, song.styles);
-    all[accompOf(song)] = { accent: song.accent || '', lengths: song.lengths || '', artic: song.artic || 'auto' };
+    const id = accompOf(song), all = song.styles = Object.assign({}, song.styles);
+    all[id] = Object.assign({}, all[id], { artic: song.artic || 'auto' });
   }
   function setAccomp(song, id) {
     rememberStyle(song);
-    const st = song.styles[id] || { accent: '', lengths: '', artic: 'auto' };
     song.accomp = id;
-    song.accent = st.accent; song.lengths = st.lengths; song.artic = st.artic;
+    song.artic = (song.styles[id] && song.styles[id].artic) || 'auto';
+    delete song.accent; delete song.lengths; // staré nastavenia, dnes ich určuje štýl
   }
   // Čo sa dá pri štýle nastaviť: riadky s možnosťami a práve platnou hodnotou.
   function styleRows(song) {
-    const id = accompOf(song), rows = [];
-    if (ACCENTS[id]) rows.push({ field: 'accent', label: 'Prízvuk', items: ACCENTS[id], value: accentOf(song) });
-    if (id === 'duvaj8') rows.push({ field: 'lengths', label: 'Prvá osmina', items: LENGTHS, value: lengthsOf(song) });
-    if (id === 'estam' || id === 'valcik') {
-      const a = song.artic || 'auto';
-      rows.push({ field: 'artic', label: 'Dĺžka tónu', items: ARTIC, value: a === 'presah' ? 'tenuto' : a });
-    }
-    return rows;
+    const id = accompOf(song);
+    if (id !== 'estam' && id !== 'valcik') return [];
+    const a = song.artic || 'auto';
+    return [{ field: 'artic', label: 'Dĺžka tónu', items: ARTIC, value: a === 'presah' ? 'tenuto' : a === 'auto' ? 'staccato' : a }];
   }
   function setStyleField(song, field, value) {
     song[field] = value;
-    if (field === 'accent') song.lengths = ''; // dĺžky sa prispôsobia prízvuku (defaultLengths)
     rememberStyle(song);
   }
 
@@ -233,6 +193,12 @@
       for (let j = r.a; j <= end; j++) out.push(j);
     }
     return out;
+  }
+
+  // Uložená slučka piesne { a, b, on }, alebo null, keď nie je alebo už nesedí s taktmi.
+  function loopOf(song) {
+    const l = song.loop;
+    return l && l.a >= 0 && l.a <= l.b && l.b < (song.bars || []).length ? { a: l.a, b: l.b, on: !!l.on } : null;
   }
 
   // Nastavenia používateľa platné pre celú aplikáciu (rola, nástroj kontry…).
@@ -302,12 +268,26 @@
              'g Cis0|d D7|d6 C7|F F7|B F7|B D7|g Dis0|E0 Fis0|c c6|D D7|g D7|g g')
         .split('|').map(function (t) { return { chords: t.split(' ') }; }),
       reps: [{ a: 12, b: 23, v: null }],
-      grips: { kontrabas: { '5': { chord: 'c6', grip: '3' }, '41': { chord: 'c6', grip: '3' } } } } // basa Es ako v notách
+      grips: { kontrabas: { '5': { chord: 'c6', grip: '3' }, '41': { chord: 'c6', grip: '3' } } } }, // basa Es ako v notách
+    // Prepis z nôt od používateľa; basa podľa nôt okrem prechodných tónov A (takt 4) a C (takt 5).
+    { title: 'Tadeto, tadeto', key: 'D-dur', tempo: 100, timeSig: '2/4',
+      style: '', region: '', difficulty: '', videoUrl: '',
+      bars: ('D Fis7|h E7|A D7|G G|g6 g6|D A|D C|H7 Dis0|e E7|A B0|h A7|D A7|' +
+             'D A7|C0 H7|g6 E7|A E|A A7|D D')
+        .split('|').map(function (t) { return { chords: t.split(' ') }; }),
+      reps: [],
+      grips: { kontrabas: {
+        '1': { chord: 'Fis7', grip: '0:2' }, '3': { chord: 'E7', grip: '2:2' }, '5': { chord: 'D7', grip: '2:0' },
+        '6': { chord: 'G', grip: '0:3' }, '8': { chord: 'g6', grip: '1:1' }, '11': { chord: 'A', grip: '2:2' },
+        '12': { chord: 'D', grip: '0:2' }, '14': { chord: 'H7', grip: '1:2' }, '16': { chord: 'e', grip: '2:2' },
+        '23': { chord: 'A7', grip: '2:2' }, '27': { chord: 'H7', grip: '1:2' }, '28': { chord: 'g6', grip: '1:1' },
+        '29': { chord: 'E7', grip: '0:4' }, '31': { chord: 'E', grip: '1:2' }, '32': { chord: 'A', grip: '1:4' },
+        '33': { chord: 'A7', grip: '2:2' } } } }
   ];
   // Piesne pridané neskôr: doplnia sa raz aj tam, kde už aplikácia bežala. Keď ich
   // používateľ zmaže, už sa nevrátia.
   const ADDED = 'harmonizacia.added.v1';
-  const LATER = ['Sebechlebskí úradníci', 'Jaj Anička, aká si parádna'];
+  const LATER = ['Sebechlebskí úradníci', 'Jaj Anička, aká si parádna', 'Tadeto, tadeto'];
   function addLater() {
     try {
       const done = JSON.parse(localStorage.getItem(ADDED) || '[]');
@@ -339,8 +319,6 @@
     remove: remove,
     restore: restore,
     accompOf: accompOf,
-    accentOf: accentOf,
-    lengthsOf: lengthsOf,
     stylesFor: stylesFor,
     setAccomp: setAccomp,
     styleRows: styleRows,
@@ -350,6 +328,7 @@
     normalizeSlots: normalizeSlots,
     writtenChords: writtenChords,
     playOrder: playOrder,
+    loopOf: loopOf,
     prefs: prefs,
     setPref: setPref,
     exportJSON: exportJSON,

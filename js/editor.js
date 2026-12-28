@@ -32,7 +32,7 @@
         if (b) (b.g[inst] = b.g[inst] || {})[w % n] = song.grips[inst][w];
       });
     });
-    return { bars: bars, reps: (song.reps || []).map(function (r) { return Object.assign({}, r); }), timeSig: song.timeSig, t: 0, s: 0 };
+    return { bars: bars, reps: (song.reps || []).map(function (r) { return Object.assign({}, r); }), timeSig: song.timeSig, loop: Store.loopOf(song), t: 0, s: 0 };
   }
   function toSong() {
     const n = per();
@@ -45,6 +45,8 @@
       return o;
     });
     song.reps = E.reps.filter(function (r) { return r.b < bars.length; }).map(function (r) { return Object.assign({}, r); });
+    if (E.loop && E.loop.b < bars.length) song.loop = Object.assign({}, E.loop);
+    else delete song.loop;
     const grips = {};
     bars.forEach(function (b, t) {
       Object.keys(b.g).forEach(function (inst) {
@@ -100,6 +102,10 @@
       if (r.b >= i) r.b++;
       if (r.v !== null && r.v >= i) r.v++;
     });
+    if (E.loop) { // slučka na učenie ostane na tých istých taktoch
+      if (E.loop.a >= i) E.loop.a++;
+      if (E.loop.b >= i) E.loop.b++;
+    }
   }
   function removeBars(a, b) {
     const n = b - a + 1;
@@ -110,6 +116,12 @@
     E.reps = E.reps.filter(function (r) { return !inside(r.a) && !inside(r.b); }).map(function (r) {
       return { a: shift(r.a), b: shift(r.b), v: r.v !== null && inside(r.v) ? null : shift(r.v) };
     });
+    if (E.loop) {
+      const l = E.loop;
+      l.a = l.a > b ? l.a - n : Math.min(l.a, a);
+      l.b = l.b > b ? l.b - n : Math.min(l.b, a - 1);
+      if (l.b < l.a) E.loop = null;
+    }
     E.t = Math.min(a, E.bars.length - 1);
     E.s = 0;
   }
@@ -165,7 +177,7 @@
   function replay() { if (view.play) play(); }
 
   // ---- spodky a takt ----
-  // K taktu 3/4 patrí valčík, k párnym duvaj, čardáš a estam. Pri návrate z 3/4 sa vráti
+  // K taktu 3/4 patrí valčík, k párnym duvaj, dupľa, čardáš a estam. Pri návrate z 3/4 sa vráti
   // štýl, ktorý tam bol predtým.
   let evenStyle = 'estam';
   function fitStyle() {

@@ -3,7 +3,7 @@
   --bg: #FFFFFF; --ink: #121212; --mut: #666666; --line: #E3E3E6;
   --card: #FFFFFF; --shadow: 0 24px 60px rgba(18, 18, 18, .08); --float: 0 0 40px rgba(18, 18, 18, .16);
   --btn: #E0245A; --btn-ink: #FFFFFF; --yellow: #FFD23F; --on-yellow: #121212;
-  --field: #F4F4F6; --hint: #A8A8AE; --mark: #FFF1BF; --fret: #C4C4C8;
+  --field: #F4F4F6; --hint: #A8A8AE; --mark: #FFF1BF; --loop: #FBDDE6; --fret: #C4C4C8;
   --display: 'Bricolage Grotesque', sans-serif;
   color-scheme: light;
 }
@@ -11,7 +11,7 @@
   --bg: #121212; --ink: #FFFFFF; --mut: #A6A6A6; --line: #343437;
   --card: #1A1A1B; --shadow: none; --float: 0 0 40px rgba(0, 0, 0, .6);
   --btn: #FF3D6E; --btn-ink: #121212;
-  --field: #232326; --hint: #6E6E74; --mark: #4D431F; --fret: #56565A;
+  --field: #232326; --hint: #6E6E74; --mark: #4D431F; --loop: #46202B; --fret: #56565A;
   color-scheme: dark;
 }
 
@@ -123,6 +123,19 @@ h1 { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(
 .rep i { left: 8px; top: calc(50% - 10px); }
 .rep i::after { content: ""; left: 0; top: 15px; }
 .rep.close { left: auto; right: 0; transform: scaleX(-1); }
+
+/* slučka na učenie: označené takty idú dookola, ostatné sú stlmené */
+.loop { width: 56px; height: 56px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: transparent; display: grid; place-items: center; }
+.loop svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.loop[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.loop-line { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px 18px; min-height: 44px; margin: 0; font-size: 17px; color: var(--mut); }
+.loop-line:empty { display: none; }
+.bar.in { background: var(--loop); }
+.bar.from { border-radius: 16px 0 0 16px; box-shadow: inset 5px 0 var(--btn); }
+.bar.to { border-radius: 0 16px 16px 0; box-shadow: inset -5px 0 var(--btn); }
+.bar.from.to { border-radius: 16px; box-shadow: inset 5px 0 var(--btn), inset -5px 0 var(--btn); }
+.bar.off { opacity: .4; }
+.bar.off:hover, .bar.off:focus-within { opacity: .8; }
 
 /* Pieseň */
 .song { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "head stage" "bars stage"; grid-template-rows: auto 1fr; gap: 44px clamp(40px, 6vw, 96px); padding-top: 72px; }
@@ -256,6 +269,8 @@ h1 { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(
   .how .opt { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
+  .song .styles .pill { padding: 0 12px; font-size: 16px; }
+  .song .styles .pills { margin-left: -8px; }
   .list-head { padding-top: 32px; gap: 18px; }
   .list-head h1 { flex: 1; }
   .list-head .search { order: 3; flex: 1 0 100%; max-width: none; }
