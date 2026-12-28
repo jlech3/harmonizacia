@@ -83,18 +83,19 @@
   // Štýly spodkov (rytmický sprievod basy a kontry) podľa J. Ambrózovej:
   // Analýza rytmického sprievodu v ľudových hudbách na Slovensku (Musicologica Slovaca, 2011),
   // príklad 1 (kontra a–e) a príklad 2 (kontrabas a–d). Rytmy samotné sú v audio.js.
-  // Bežné štyri sa dajú prepnúť pri každej piesni v párnom takte, valčík patrí k 3/4;
+  // Bežných päť sa dajú prepnúť pri každej piesni v párnom takte, valčík patrí k 3/4;
   // „Štvrte" a „Osminy" ostávajú len piesňam, ktoré ich už majú.
   const ACCOMP = [
     { id: 'duvaj8', label: 'Duvaj' },    // osminový duvaj: dve osminy v jednom ťahu, všetko rovnako
     { id: 'dupla', label: 'Dupľa' },     // podpoliansky duvaj: zastavený sláčik, prízvuk na druhej
     { id: 'duvaj4', label: 'Čardáš' },   // štvrťový duvaj: štvrte viazané po dvoch
     { id: 'estam',  label: 'Estam' },    // basa na dobu, kontra medzi dobami
+    { id: 'hupavy', label: 'Hupavý' },   // Horehronie: úder na dobu, ticho, tichšie „a“ vtiahnuté do ďalšej doby
     { id: 'valcik', label: 'Valčík' },   // basa na 1. dobu, kontra na 2. a 3.
     { id: 'stvrte', label: 'Štvrte' },   // archaický: obaja štvrť na každú dobu
     { id: 'osminy', label: 'Osminy' }    // kontra štyri samostatné osminy
   ];
-  const EVEN_STYLES = ['duvaj8', 'dupla', 'duvaj4', 'estam'];
+  const EVEN_STYLES = ['duvaj8', 'dupla', 'duvaj4', 'estam', 'hupavy'];
   // Štýly, ktoré sa pri piesni ponúkajú.
   function stylesFor(song) {
     const now = accompOf(song);

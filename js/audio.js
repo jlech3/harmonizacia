@@ -118,6 +118,7 @@
     duvaj8: { kontra: -2, tlak: 3, zivost: 100 },
     dupla: { kontra: -2, tlak: 3, rozdiel: 7, pauza: 45, zivost: 100 },
     estam: { kontra: 2, tlak: 3, dlzka: 100, zivost: 100 },
+    hupavy: { kontra: -2, tlak: 4, rozdiel: 10, kedy: 45, uder: 100, zivost: 100 },
     valcik: { kontra: -2, tlak: 3, dlzka: 100, zivost: 100 },
     stvrte: { kontra: -2, tlak: 3, zivost: 100 },
     osminy: { kontra: -2, tlak: 3, zivost: 100 }
@@ -144,7 +145,24 @@
   };
   // Mierne tempo = 0, rýchle (≥160 BPM) = 1 — pri rýchlom tempe sa dĺžky vyrovnávajú.
   function fastness(bpm) { return Math.min(1, Math.max(0, (bpm - 100) / 60)); }
+  // Hupavý (Horehronie) podľa nahrávky používateľa (28. 12. 2026, medián z 28 dôb, tempo 86): krátky úder na dobu,
+  // ticho a tichšie „a“, ktoré sa v tom istom ťahu vleje do ďalšieho úderu.
+  // Body krivky: [časť doby od začiatku tónu, dB oproti vrcholu úderu].
+  function hupCurves(T) {
+    const u = T.uder / 100, r = -T.rozdiel, m = 1 - T.kedy / 100;
+    return {
+      uder: [[0, -5], [0.03, -1.3], [0.07, 0]].concat([[0.11, -1.4], [0.15, -5.3], [0.19, -11], [0.23, -15.5], [0.27, -21.5], [0.31, -27]]
+        .map(function (p) { return [0.07 + (p[0] - 0.07) * u, p[1]]; })),
+      a: [[0, r - 9], [0.03, r - 5], [0.1, r - 1.2], [0.18, r], [m - 0.09, r], [m - 0.05, r * 0.8], [m, Math.max(r, -5)]]
+    };
+  }
   const STYLES = {
+    hupavy: function (b, c) {
+      const T = c.tune, k = hupCurves(T);
+      return [{ v: 'contrabass', f: 0, to: 0.6, shape: 'vlna', low: 0.4, tlak: 3 },
+        { v: 'viola', f: 0, to: k.uder[k.uder.length - 1][0], curve: k.uder, tlak: T.tlak, join: true },
+        { v: 'viola', f: T.kedy / 100, to: 1, curve: k.a, tlak: T.tlak }];
+    },
     // Basa na dobu, kontra na ľahkú osminu medzi dobami; dĺžka podľa artikulácie.
     estam: function (b, c) {
       const a = ESTAM[c.artic] || ESTAM.staccato, k = c.tune.dlzka / 100;
@@ -210,6 +228,7 @@
         const midi = n.v === 'viola' ? (opts.mode === 'bass' ? [] : s.kontra || []) : s.bass != null ? [s.bass] : [];
         if (!midi.length) return;
         const note = { a: (i + n.f) * beat, e: (i + n.to) * beat, midi: midi, db: n.db || 0, tlak: n.tlak || 0, shape: n.shape, low: n.low };
+        if (n.curve) note.curve = n.curve.map(function (p) { return [p[0] * beat, p[1]]; });
         if (n.join && last[n.v]) last[n.v].notes.push(note);
         else strokes.push(last[n.v] = { v: n.v, notes: [note], tune: c.tune });
       });
@@ -262,6 +281,11 @@
       const low = n.low || (viola ? 0.4 : 0.5), fresh = i === 0 || N[i - 1].stop;
       if (i === 0) g.setValueAtTime(0, n.a - 0.012);
       else if (fresh) ramp(k * 0.04, n.a - 0.012); // sláčik stojí
+      if (n.curve) { // hlasitosť presne podľa nahrávky
+        n.curve.forEach(function (p) { ramp(pk * amp(p[1]), n.a + Math.max(0.004, p[0])); });
+        if (n.stop) { end = n.e + 0.05; ramp(0, end); }
+        return;
+      }
       if (n.shape === 'dlhy') { // príloha A, čardáš M. Zachara
         if (i === 0) ramp(k * low, n.a);
         ramp(pk, n.a + Math.min(0.045, L * 0.12)); ramp(pk, n.a + L * 0.16);

@@ -177,7 +177,7 @@
   function replay() { if (view.play) play(); }
 
   // ---- spodky a takt ----
-  // K taktu 3/4 patrí valčík, k párnym duvaj, dupľa, čardáš a estam. Pri návrate z 3/4 sa vráti
+  // K taktu 3/4 patrí valčík, k párnym duvaj, dupľa, čardáš, estam a hupavý. Pri návrate z 3/4 sa vráti
   // štýl, ktorý tam bol predtým.
   let evenStyle = 'estam';
   function fitStyle() {

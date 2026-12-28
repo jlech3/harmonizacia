@@ -36,7 +36,7 @@ Každá vec je len na jednom mieste (nič neduplikovať).
 |---|---|
 | `index.html` + `js/hub.js` | Domov: nadpis, odkaz na piesne, ukážka hmatu (a, d, E7) |
 | `kniznica.html` + `js/kniznica.js` | **Piesne**: karty, hľadanie bez diakritiky, mazanie hneď s tlačidlom „Vrátiť" (10 s) |
-| `piesen.html` + `js/piesen.js` | **Pieseň**: jeden hmatník; karta stojí, prsty sa posunú po svojej strune a názov sa prelne, ďalší hmat je naznačený čiarkovane (posúvanie celých rámikov ťahalo oči, zrušené). Klik na hmat = iný hmat (uloží sa sám), klik na akord = skok, medzerník = prehrať/zastaviť. **Slučka** (tlačidlo so šípkami): klik na prvý a posledný takt → idú dookola bez značiek opakovania, klik mimo = nová slučka, pamätá si ju pieseň. Viola/Husle/Basa, tempo ±5, **tónina** (výber pri názve, „Späť na…“), Duvaj/Dupľa/Čardáš/Estam |
+| `piesen.html` + `js/piesen.js` | **Pieseň**: jeden hmatník; karta stojí, prsty sa posunú po svojej strune a názov sa prelne, ďalší hmat je naznačený čiarkovane (posúvanie celých rámikov ťahalo oči, zrušené). Klik na hmat = iný hmat (uloží sa sám), klik na akord = skok, medzerník = prehrať/zastaviť. **Slučka** (tlačidlo so šípkami): klik na prvý a posledný takt → idú dookola bez značiek opakovania, klik mimo = nová slučka, pamätá si ju pieseň. Viola/Husle/Basa, tempo ±5, **tónina** (výber pri názve, „Späť na…“), Duvaj/Dupľa/Čardáš/Estam/Hupavý |
 | `editor.html` + `js/editor.js` | **Upraviť**: políčka po dobách (píše sa priamo alebo z palety), ťahanie cez takty → Opakovať / Iný koniec / Zmazať, Ctrl+Z, spodky a dĺžka tónu estamu; ukladá sa samo |
 | `hmaty.html` + `js/hmaty.js` | **Hmaty**: akord tóniny alebo napísaný → zloženie, všetky hmaty, zvuk. URL `hmaty.html?chord=E7&key=a-mol` |
 | `js/theme.js` | svetlý/tmavý vzhľad (`harmonizacia.theme.v1`), načítava sa v `<head>`; kým si nevyberie, platí nastavenie systému |
@@ -62,7 +62,7 @@ Moduly sú IIFE a vystavujú globály (`Theory`, `Instruments`, `Fingerboard`, `
 { id, title, key: 'a-mol',
   playKey: 'g-mol',                                // voliteľné: tónina, v ktorej sa hrá; bars a key ostávajú pôvodné
   tempo: 100, timeSig: '2/4',
-  accomp: 'duvaj8'|'dupla'|'duvaj4'|'estam'|'valcik'|'stvrte'|'osminy',   // duvaj8 = Duvaj, duvaj4 = Čardáš
+  accomp: 'duvaj8'|'dupla'|'duvaj4'|'estam'|'hupavy'|'valcik'|'stvrte'|'osminy',   // duvaj8 = Duvaj, duvaj4 = Čardáš
   artic: 'auto'|'staccato'|'tenuto'|'tempo',       // len estam a valčík; auto = krátko
   styles: { estam: { artic } },                    // čo si pieseň pamätá pre každý štýl
   bars: [{ chords: ['a', ''], k2: true }],          // k2 = takt patrí do 2. konca
@@ -107,13 +107,16 @@ Moduly sú IIFE a vystavujú globály (`Theory`, `Instruments`, `Fingerboard`, `
 ## Spodky (rytmický sprievod) — podľa štúdií, vyladené používateľom
 Zdroje: J. Ambrózová, Musicologica Slovaca 2011 (prílohy A–C), Musicologica 1/2021 (Telgárt); D. Holý. Viac v `docs/vyskum.md`.
 Implementácia v `audio.js`. **Hodnoty v `TUNE` schválil používateľ sluchom 28. 12. 2026 — nemeniť bez neho** (valčík, štvrte a osminy zatiaľ neposúdil).
-- Štyri samostatné spodky, bez nastavovania prízvuku: **Duvaj, Dupľa, Čardáš, Estam** (+ Valčík v 3/4).
+- Päť samostatných spodkov, bez nastavovania prízvuku: **Duvaj, Dupľa, Čardáš, Estam, Hupavý** (+ Valčík v 3/4).
 - **Duvaj** (`duvaj8`; v literatúre dvojitý, delený, osminový): dve osminy na ťah bez zastavenia, všetky rovnaké (2222, xxxx).
 - **Dupľa** (`dupla`; názov od používateľa, Podpoľanie): (1'2)(3'4), sláčik sa za nepárnou osminou zastaví (45 ms), párna
   o 7 dB silnejšia, prvá osmina kratšia (37:63 pri 100 BPM, do 160 BPM sa vyrovná).
 - **Čardáš** (`duvaj4`; v literatúre jednoduchý, štvrťový duvaj): dve doby na ťah, každá pritlačená (+4 dB), medzi nimi
   nikdy nie je ticho, druhá o 1,5 dB silnejšia a o 15 ms skôr.
 - **Estam**: basa na dobu, kontra na ľahkú osminu. Dĺžka tónu Krátko (predvolené) / Naplno / Podľa tempa (`Store.resolveArtic`).
+- **Hupavý** (`hupavy`, Horehronie): krivka hlasitosti nameraná z nahrávky používateľa (sólo kontra, tempo 86): krátky úder na dobu,
+  ticho (do −28 dB), v 45 % doby tichšie „a" (−10 dB), ktoré sa bez prerušenia vleje do ďalšieho úderu. Smer sláčika z nahrávky
+  nevidno; štúdia o Telgárte má otočenie na „a". Basa len na doby (odhad, na nahrávke nehrá).
 - V čardáši, duvaji a dupli hrá basa ten istý rytmus ako kontra. Štvrte a Osminy majú len staré piesne.
 - `zivost` = drobné náhodné odchýlky (do ±6 ms a ±1 dB pri 100 %), preto dva takty nie sú nikdy rovnaké.
 - Staršie piesne: duvaj s prízvukom 1212 sa berie ako Dupľa (`Store.accompOf`), inak Duvaj.

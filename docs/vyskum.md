@@ -110,6 +110,8 @@ Zistenia zo štúdií, z ktorých vychádzal denný tréning (zrušený 26. 12. 
 - **Duvaj:** 26 variantov u 15 hráčov. Podpoľanie takmer výhradne V8-A-1212 (zastavenie sláčika, dôraz na 2. a 4.
   osmine), Horehronie V8-B-3232 a 2021. Bez zastavenia a rovnako (V8-B-2222-xxxx): Hrochoť, Šumiac, Telgárt.
 - V rýchlejšom tempe sa dĺžky osmín vyrovnávajú; hráč mení varianty aj počas jednej piesne.
+- **Hupavý (Horehronie):** v Telgárte sa v novom tisícročí hrá „obrátený“ osminový duvaj, sláčik sa otáča na ľahkej osmine
+  (Ambrózová 2021). Zvuk v aplikácii je nameraný z nahrávky kontry: krátky úder na dobu, ticho, tichšie „a“ vtiahnuté do doby.
 - **Basa:** v čardáši viaže po dvoch ako kontra; v prepise duvaja z Hrochote hrá väčšinou krátke tóny na dobu.
 - **Es-tam:** krátko (S), krátko s položením sláčika v pauze (Sx, počuť škrtnutie), naplno (T), presah (P, pomalé tempo).
 - Ani dva takty živej hry nie sú rovnaké; človek postrehne odchýlku asi od 5 až 15 ms.
