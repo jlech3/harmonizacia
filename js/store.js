@@ -283,7 +283,31 @@
         '12': { chord: 'D', grip: '0:2' }, '14': { chord: 'H7', grip: '1:2' }, '16': { chord: 'e', grip: '2:2' },
         '23': { chord: 'A7', grip: '2:2' }, '27': { chord: 'H7', grip: '1:2' }, '28': { chord: 'g6', grip: '1:1' },
         '29': { chord: 'E7', grip: '0:4' }, '31': { chord: 'E', grip: '1:2' }, '32': { chord: 'A', grip: '1:4' },
-        '33': { chord: 'A7', grip: '2:2' } } } }
+        '33': { chord: 'A7', grip: '2:2' } } } },
+    // Prepis z nôt od používateľa, basa podľa nôt.
+    { title: 'Keď mi prišla karta narukovať', key: 'd-mol', tempo: 100, timeSig: '2/4',
+      style: '', region: '', difficulty: '', videoUrl: '',
+      bars: ('d d7|d6 g6|A A7|d F7|B D7|g G7|C C7|F F7|' +
+             'B D7|g G7|C C7|F g6|d d7|d6 g6|A A7|d F7|d d')
+        .split('|').map(function (t, i) { return { chords: t.split(' '), k2: i > 15 }; }),
+      reps: [{ a: 8, b: 15, v: 15 }],
+      grips: { kontrabas: {
+        '7': { chord: 'F7', grip: '1:0' }, '8': { chord: 'B', grip: '1:1' }, '9': { chord: 'D7', grip: '0:2' },
+        '10': { chord: 'g', grip: '0:3' }, '13': { chord: 'C7', grip: '0:0' }, '14': { chord: 'F', grip: '0:1' },
+        '15': { chord: 'F7', grip: '1:0' }, '16': { chord: 'B', grip: '1:1' }, '17': { chord: 'D7', grip: '0:2' },
+        '18': { chord: 'g', grip: '0:3' }, '21': { chord: 'C7', grip: '0:0' }, '22': { chord: 'F', grip: '0:1' },
+        '23': { chord: 'g6', grip: '1:1' } } } },
+    // Prepis z nôt od používateľa, basa podľa nôt; pri C7 je v notách H (mimo akordu, asi chýba béčko), tu je B.
+    { title: 'Hromy bijú', key: 'e-mol', tempo: 100, timeSig: '2/4',
+      style: '', region: '', difficulty: '', videoUrl: '',
+      bars: ('e Dis0|e7 e6|H C0|Cis0 Dis0|e D|C C7|a A7|D D7|G Gis0|A0 H0|' +
+             'C C7|a A7|D D7|G G|H0 H0|e Dis0|e7 e6|H H7|e6 Fis0|e D|e e')
+        .split('|').map(function (t, i) { return { chords: t.split(' '), k2: i > 19 }; }),
+      reps: [{ a: 10, b: 19, v: 19 }],
+      grips: { kontrabas: {
+        '8': { chord: 'e', grip: '0:0' }, '11': { chord: 'C7', grip: '1:1' }, '21': { chord: 'C7', grip: '1:1' },
+        '25': { chord: 'D7', grip: '0:2' }, '26': { chord: 'G', grip: '0:3' }, '28': { chord: 'H0', grip: '0:1' },
+        '30': { chord: 'e', grip: '0:0' }, '35': { chord: 'H7', grip: '1:0' }, '36': { chord: 'e6', grip: '0:3' } } } }
   ];
   // Pôvodné znenie piesne, ktorá prišla s aplikáciou (podľa názvu), alebo null.
   function original(song) {
@@ -294,7 +318,8 @@
   // Piesne pridané neskôr: doplnia sa raz aj tam, kde už aplikácia bežala. Keď ich
   // používateľ zmaže, už sa nevrátia.
   const ADDED = 'harmonizacia.added.v1';
-  const LATER = ['Sebechlebskí úradníci', 'Jaj Anička, aká si parádna', 'Tadeto, tadeto'];
+  const LATER = ['Sebechlebskí úradníci', 'Jaj Anička, aká si parádna', 'Tadeto, tadeto',
+    'Keď mi prišla karta narukovať', 'Hromy bijú'];
   function addLater() {
     try {
       const done = JSON.parse(localStorage.getItem(ADDED) || '[]');
